@@ -1,0 +1,60 @@
+// Decisions only: no screen, no sensors. Everything here can be tested in Node.
+const Core = (() => {
+  const LAT0 = 39.4775, KX = 111320 * Math.cos(LAT0 * Math.PI / 180), KY = 110574;
+  const xy = (lat, lon) => [(lon + 0.3795) * KX, (lat - LAT0) * KY];
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const RULES = {
+    notice: 60,        // metres: how close before a touch
+    arrive: 18,        // metres: how close counts as being there
+    gap: 12 * 60e3,    // at most five touches an hour
+    letGo: 6 * 60e3,   // an ignored suggestion is dropped after this
+    maxError: 35       // metres: with worse GPS, stay silent
+  };
+
+  // Side of a target seen from someone walking from a to b.
+  function side(a, b, target) {
+    const h = Math.atan2(b[0] - a[0], b[1] - a[1]);
+    const t = Math.atan2(target[0] - b[0], target[1] - b[1]);
+    let d = (t - h) * 180 / Math.PI;
+    d = ((d + 540) % 360) - 180;
+    if (Math.abs(d) > 135) return 'behind';
+    return Math.abs(d) < 30 ? 'ahead' : d < 0 ? 'left' : 'right';
+  }
+
+  // Opening hours are decimal hours on Valencia time; 25.5 means 1:30 the next morning.
+  function local(ms) {
+    const p = {};
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(ms).forEach(x => p[x.type] = x.value);
+    const date = `${p.year}-${p.month}-${p.day}`;
+    return { date, day: new Date(date + 'T12:00Z').getUTCDay(), h: +p.hour + p.minute / 60 };
+  }
+  const slots = (pl, date, day) => pl.special?.[date] ?? pl.hours?.[day] ?? [];
+  function timely(pl, ms) {
+    const now = local(ms), y = local(ms - 864e5);
+    const inside = (list, h) => list.some(([a, b]) => h >= a && h < b);
+    const open = !pl.hours || inside(slots(pl, now.date, now.day), now.h) || inside(slots(pl, y.date, y.day), now.h + 24);
+    return open && (inside(pl.when, now.h) || inside(pl.when, now.h + 24));
+  }
+
+  function choose(places, seen, a, b, ms) {
+    return places.filter(p => !seen.has(p.id) && timely(p, ms))
+      .map(p => ({ p, m: dist(b, p.xy), side: side(a, b, p.xy) }))
+      .filter(c => c.m <= RULES.notice && c.side !== 'behind')
+      .sort((x, y) => x.m - y.m)[0] || null;
+  }
+
+  // Nearest point on the street network, within `max` metres.
+  function snap(pt, segs, max) {
+    let best = null, bd = max;
+    for (const [a, b] of segs) {
+      const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy;
+      const u = l ? Math.max(0, Math.min(1, ((pt[0] - a[0]) * dx + (pt[1] - a[1]) * dy) / l)) : 0;
+      const q = [a[0] + u * dx, a[1] + u * dy], d = dist(pt, q);
+      if (d < bd) { bd = d; best = q; }
+    }
+    return best;
+  }
+  return { xy, dist, side, local, timely, choose, snap, RULES };
+})();
+if (typeof module !== 'undefined') module.exports = Core;

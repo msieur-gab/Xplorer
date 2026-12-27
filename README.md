@@ -1,0 +1,27 @@
+# Xplorer
+
+A way to discover a city without looking at a screen.
+
+You say when you want to be back, put the phone away and wander. When something nearby is worth a look, you feel it: one touch for left, two for right, three for ahead, one long when you are there. If it stays silent, just walk.
+
+The map is black on white and starts empty. Streets appear as you walk them, so the map shows what you discovered instead of giving it away. Hold it to see every street; double-tap to see the whole walk.
+
+This first version covers El Carmen, Valencia. It is a test on a phone, before the touches move to the wrist and the map to an e-ink screen.
+
+## Run it
+
+Any static host over HTTPS works, such as GitHub Pages. Location and vibration need a phone; vibration works in Chrome on Android, not on iPhone. Keep the page open while walking: **Pocket** blacks out the screen and ignores accidental taps.
+
+    python3 -m http.server   # then open http://localhost:8000
+    node test.js
+
+## What to change
+
+- `places.json`: the places. One sentence each, when they make sense (`when`) and when they are open (`hours`, Sunday first; 25.5 is 1:30 the next morning; `special` for holidays).
+- `RULES` in `core.js`: how close, how often, and how poor the GPS may be before it stays silent.
+
+## Privacy
+
+Your position and track stay on the phone. The first time it opens, the app asks OpenStreetMap's Overpass service for the streets of the whole neighbourhood, then keeps them.
+
+Streets © OpenStreetMap contributors, ODbL. Place positions are approximate; opening hours were checked on 27 December 2026.
