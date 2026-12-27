@@ -576,10 +576,11 @@ $('save').onclick = () => {
 $('again').onclick = () => { if (W?.sim) W.found.forEach(p => p.prints?.forEach(Print.drop)); W = null; open = null; show('home'); shelf(); locate(); update(false); };
 // ---- light or dark: your choice is remembered. Prints stay on white paper either way.
 function tint(dark) {
-  document.documentElement.toggleAttribute('data-dark', dark); $('dark').setAttribute('aria-checked', dark);
+  document.documentElement.toggleAttribute('data-dark', dark); $('dark').setAttribute('aria-checked', dark); $('mode').setAttribute('aria-pressed', dark);
   [INK, PAPER] = dark ? ['#f2f2f2', '#000'] : ['#000', '#fff']; document.querySelector('meta[name=theme-color]').content = PAPER;
 }
 $('dark').onclick = () => { const d = !document.documentElement.hasAttribute('data-dark'); write('xplorer-dark', d || null); tint(d); };
+$('mode').onclick = () => { $('dark').onclick(); draw(); };   // the same switch, on the map, for a walk in the sun
 tint(!!read('xplorer-dark'));
 new ResizeObserver(() => draw()).observe($('sight'));                 // whatever changes its size, the map is redrawn, never stretched
 addEventListener('resize', () => { draw(); open && look(open.pick); });

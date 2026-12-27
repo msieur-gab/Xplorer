@@ -48,6 +48,7 @@ li{padding:4px 0}
 @keyframes feed{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0)}}
 #fab{position:absolute;right:16px;bottom:16px;width:64px;height:64px;min-height:0;padding:0;border-radius:50%;background:var(--ink);color:var(--paper);display:grid;place-items:center}
 #fab svg{width:30px;height:30px}
+#mode{position:absolute;left:16px;bottom:24px;width:48px;height:48px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center}#mode svg{width:24px;height:24px}:root[data-dark] #mode .moon,:root:not([data-dark]) #mode .sun{display:none}
 #top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
 #dark{flex:none;border:0;min-height:48px;padding:0;display:flex;align-items:center;gap:10px;font-size:15px}
 #dark i{width:52px;height:30px;border:2px solid var(--ink);border-radius:15px;display:block;padding:4px}
