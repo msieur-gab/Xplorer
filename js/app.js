@@ -116,7 +116,7 @@ function begin(isSim) {
 function fix(lat, lon, err, ms) {
   if (!W) return;
   if (err > RULES.maxError) { if (!W.home) say('Finding you…', `GPS is within ${Math.round(err)} m. Waiting for better.`); return; }
-  const raw = xy(lat, lon);
+  const raw = xy(lat, lon); W.gps = [+lat.toFixed(6), +lon.toFixed(6), Math.round(err)];
   const pt = snap(raw, segs, 20) || raw;
   if (!W.home) { W.home = pt; W.t0 = W.lastFix = ms; W.trail.push(pt); W.way = [pt, pt]; W.log.push({ t: ms, e: 'start' }); reveal(pt); return check(pt, ms); }
   const prev = W.trail.at(-1), step = dist(prev, pt), dt = (ms - W.lastFix) / 1000;
@@ -225,18 +225,30 @@ $('cam').onchange = async () => {
   const f = $('cam').files[0]; $('cam').value = ''; if (!f || !W) return;
   try {
     const key = await Print.make(f); let p = here();
-    if (!p) { p = { id: 'own-' + Date.now(), name: 'A find of your own', text: '', xy: W.trail.at(-1), t: Date.now() }; W.found.push(p); }
+    if (!p) { p = { id: 'own-' + Date.now(), own: true, name: 'A find of your own', text: '', xy: W.trail.at(-1), gps: W.gps, share: false, t: Date.now() }; W.found.push(p); }
     (p.prints ??= []).push(key); keep(true); draw();
-    const i = await Print.image(key); $('fresh').replaceChildren(i); $('paper').hidden = false;
+    const i = await Print.image(key); $('fresh').replaceChildren(i); $('about').replaceChildren(...p.own ? [form(p, () => keep(true))] : []); $('paper').hidden = false; $('paper').scrollTop = 0;
   } catch { $('d').hidden = false; $('d').textContent = 'That picture could not be printed. Try another one.'; }
 };
-$('paper').onclick = () => { $('paper').hidden = true; };
+// A find of your own has a name, a sentence and an exact position. It is private until you say otherwise.
+function form(p, done) {
+  const f = document.createElement('div'), field = (label, key, max) => {
+    const l = document.createElement('label'), i = document.createElement('input'); l.textContent = label; i.maxLength = max; i.value = key === 'name' && p.name === 'A find of your own' ? '' : p[key];
+    i.placeholder = key === 'name' ? 'A find of your own' : 'One sentence for whoever comes next'; i.oninput = () => { p[key] = i.value.trim() || (key === 'name' ? 'A find of your own' : ''); done(p); }; l.append(i); return l;
+  };
+  const row = document.createElement('div'); row.className = 'row';
+  const kinds = [['Private', false], ['Can be shared', true]].map(([t, v]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { p.share = v; mark(); done(p); }; b.v = v; return b; });
+  const mark = () => kinds.forEach(b => { b.classList.toggle('on', b.v === !!p.share); b.setAttribute('aria-pressed', b.v === !!p.share); }); mark(); row.append(...kinds);
+  const g = document.createElement('p'), [la, lo, err] = p.gps ?? [...Core.geo(p.xy).map(v => +v.toFixed(5)), 20]; g.className = 'small'; g.textContent = `${la}, ${lo}, within ${err} m`;
+  f.className = 'form'; f.append(field('Name', 'name', 60), field('What is here', 'text', 160), row, g); return f;
+}
+$('dry').onclick = () => { $('paper').hidden = true; };
 
 // ---- memory: the walk in progress survives a closed app; finished walks stay on this phone
 const LIVE = 'xplorer-live', PAST = 'xplorer-walks', r1 = p => [Math.round(p[0]), Math.round(p[1])];
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const write = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-const slim = w => ({ t0: w.t0, home: r1(w.home), trail: w.trail.map(r1), found: w.found.map(({ id, name, text, xy, t, prints }) => ({ id, name, text, xy: r1(xy), t, prints })) });
+const slim = w => ({ t0: w.t0, home: r1(w.home), trail: w.trail.map(r1), found: w.found.map(({ id, name, text, xy, t, prints, own, gps, share }) => ({ id, name, text, xy: r1(xy), t, prints, own, gps, share })) });
 let kept = 0;
 function keep(now) {
   if (!W?.home || W.sim || !now && Date.now() - kept < 5000) return; kept = Date.now();
@@ -327,6 +339,10 @@ async function look(p) {
   [...$('list').children].forEach((li, i) => { const on = w.found[i] === p; li.firstChild.setAttribute('aria-expanded', on); li.lastChild.hidden = !on; });
   if (!p) return; const d = $('list').children[w.found.indexOf(p)].lastChild; if (d.childNodes.length) return;
   const t = document.createElement('p'); t.textContent = `${clock(p.t)}. ${p.text}`; d.append(t);
+  if (p.own || p.id.startsWith('own-')) {
+    t.textContent = `${clock(p.t)}.`;
+    d.append(form(p, () => { $('list').children[w.found.indexOf(p)].firstChild.textContent = p.name; const all = read(PAST) ?? [], i = all.findIndex(x => x.t0 === w.t0); if (i >= 0) { all[i] = slim(w); write(PAST, all); } }));
+  }
   for (const k of p.prints ?? []) { const i = await Print.image(k); if (i) d.append(i); }
 }
 $('smap').onclick = e => {

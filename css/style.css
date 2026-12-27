@@ -35,7 +35,11 @@ ul{list-style:none;padding:0;margin:0 0 20px}li{border-top:1px solid #000}
 .fold::after{content:'+';float:right}.fold[aria-expanded=true]::after{content:'\2212'}#walks .fold::after{content:''}
 li{padding:4px 0}
 .print{display:block;width:100%;max-width:384px;image-rendering:pixelated;margin:0 0 16px;border:0}
-#paper{z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px}
+#paper{z-index:8;display:flex;flex-direction:column;align-items:center;gap:20px}
+#paper>*{flex:none}#about,#dry{width:100%;max-width:384px}
+.form label{display:block;font-size:15px;margin-bottom:12px}
+.form input{display:block;width:100%;font:inherit;font-size:18px;color:#000;background:#fff;border:0;border-bottom:2px solid #000;border-radius:0;padding:8px 0;min-height:48px}
+.form input::placeholder{color:#666}
 #fresh{width:100%;max-width:384px;border-bottom:3px dotted #000}
 @media(prefers-reduced-motion:no-preference){#fresh .print{animation:feed 2.4s steps(40) both}}
 @keyframes feed{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0)}}

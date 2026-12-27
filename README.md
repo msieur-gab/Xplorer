@@ -8,7 +8,7 @@ The map is black on white and starts empty. Streets appear as you walk them, so 
 
 This first version covers four parts of Valencia: El Carmen, the old town around Plaça de la Reina and Plaça de la Mare de Déu, Russafa and El Cabanyal. You don't choose one: it leads you to whatever is nearest. It is a test on a phone, before the touches move to the wrist and the map to an e-ink screen.
 
-**Pause** whenever a place deserves more time: nothing touches you, the clock waits, and up to three other places close by are listed. Pictures come out like those of a thermal-printer camera, 384 black dots wide, and mark the place you are at or a find of your own. Finished walks can be opened again; tap a place to find it on the map.
+**Pause** whenever a place deserves more time: nothing touches you, the clock waits, and up to three other places close by are listed. Pictures come out like those of a thermal-printer camera, 384 black dots wide, and mark the place you are at or a find of your own. A find has a name, a sentence and its GPS position, and is private unless you mark it as shareable. Nothing is shared yet: the mark only records your choice. Finished walks can be opened again; tap a place to find it on the map.
 
 ## Run it
 
