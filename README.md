@@ -36,7 +36,9 @@ Every GitHub Pages site of one account shares the same browser storage. This app
 
 ## The map
 
-Streets come from OpenStreetMap as plain coordinates, in `data/streets.json`. The **Refresh streets** action downloads them again, for every city, from the boxes in each `city.json`. It also runs by itself when a `city.json` or `data/cities.json` changes. Locally: `node tools/fetch-osm.mjs`, or `node tools/fetch-osm.mjs de/munich` for one city.
+Streets come from OpenStreetMap, in each city's `streets.json`: every street is its kind (`residential`, `footway`…) followed by its points. The **Refresh streets** action downloads them again, for every city, from the boxes in each `city.json`. It also runs by itself when a `city.json` or `data/cities.json` changes. Locally: `node tools/fetch-osm.mjs`, or `node tools/fetch-osm.mjs de/munich` for one city.
+
+The app draws them itself, in black on white and the greys between. Main streets are heavier than streets, and streets heavier than alleys and paths. The streets you walked by are in ink, fading out between 40 and 180 metres from your path, over the whole city drawn pale; while you walk, the map also fades towards its edges. Hold the map to see every street in ink.
 
 ### Adding a city
 

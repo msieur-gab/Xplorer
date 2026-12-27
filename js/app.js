@@ -2,7 +2,7 @@ const $ = id => document.getElementById(id);
 const { xy, dist, side, compass, nearest, far, choose, snap, RULES } = Core;
 const TOUCH = { left: [180], right: [180, 160, 180], ahead: [90, 110, 90, 110, 90], here: [900], back: [350, 250, 350] };
 let INK = '#000', PAPER = '#fff';
-let places = [], segs = [], met = new Set(), hours = 2, W = null, whole = false, view = { span: 240, x: 0, y: 0 }, lock = null, watch = null, sim = null;
+let places = [], segs = [], known = new Float32Array(0), hours = 2, W = null, whole = false, view = { span: 240, x: 0, y: 0 }, lock = null, watch = null, sim = null;
 
 const touch = k => navigator.vibrate?.(TOUCH[k]);
 const show = id => ['home', 'walk', 'sum'].forEach(s => $(s).hidden = s !== id);
@@ -28,15 +28,20 @@ async function enter(id) {
   if (!(area in c.areas)) area = null;
   write('xplorer-city', c.id);
 }
+// Streets are cut into steps of 12 m at most. Each step knows its street and the street's kind: 0 main, 1 street, 2 alley or path.
+const KIND = { primary: 0, secondary: 0, tertiary: 0, service: 2, footway: 2, path: 2, steps: 2 };
 function cut(ways) {
   const out = [];
-  for (const w of ways) for (let i = 1; i < w.length; i++) {
-    const a = xy(...w[i - 1]), b = xy(...w[i]), n = Math.max(1, Math.ceil(dist(a, b) / 12));
-    for (let k = 0; k < n; k++) {
-      const p = u => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
-      out.push([p(k / n), p((k + 1) / n)]);
+  ways.forEach((way, n) => {
+    const named = typeof way[0] === 'string', w = named ? way.slice(1) : way, kind = named ? KIND[way[0]] ?? 1 : 1;   // a street's kind comes first
+    for (let i = 1; i < w.length; i++) {
+      const a = xy(...w[i - 1]), b = xy(...w[i]), m = Math.max(1, Math.ceil(dist(a, b) / 12));
+      for (let k = 0; k < m; k++) {
+        const p = u => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], g = [p(k / m), p((k + 1) / m)];
+        g.kind = kind; g.way = n; out.push(g);
+      }
     }
-  }
+  });
   return out;
 }
 async function load() {
@@ -48,8 +53,19 @@ async function load() {
   } catch { $('state').textContent = 'The streets could not load. Reopen the app while online.'; }
 }
 
-// ---- drawing: black on white, nothing else
-function paint(cv, all, fit, W, met, pick) {
+// ---- drawing: black on white, and the greys between them
+// The streets you walked by are in ink, fading out between 40 and 180 m from your path, over the whole city drawn pale.
+// While you walk, the map also fades towards its edges. Hold the map to see every street in ink.
+const LOOK = { near: 40, far: 180, pale: 0.12, edge: [0.45, 1], weight: [3.2, 1.7, 0.8] };
+const ease = (d, from, to) => d <= from ? 1 : d >= to ? 0 : (t => 1 - t * t * (3 - 2 * t))((d - from) / (to - from));
+const rgb = h => h.length === 4 ? [1, 2, 3].map(i => parseInt(h[i] + h[i], 16)) : [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+// The trail without the wobble of the GPS: a short running average, then its corners rounded.
+function smooth(run) {
+  let a = run.map((p, i) => i && i < run.length - 1 ? [(run[i - 1][0] + p[0] + run[i + 1][0]) / 3, (run[i - 1][1] + p[1] + run[i + 1][1]) / 3] : p);
+  for (let k = 0; k < 2; k++) { const b = [a[0]]; for (let i = 1; i < a.length; i++) { const p = a[i - 1], q = a[i]; b.push([p[0] * .75 + q[0] * .25, p[1] * .75 + q[1] * .25], [p[0] * .25 + q[0] * .75, p[1] * .25 + q[1] * .75]); } if (a.length > 1) b.push(a.at(-1)); a = b; }
+  return a;
+}
+function paint(cv, all, fit, W, known, pick) {
   const r = cv.getBoundingClientRect(), k = devicePixelRatio || 1;
   if (!r.width || !W) return;
   cv.width = r.width * k; cv.height = r.height * k;
@@ -60,19 +76,37 @@ function paint(cv, all, fit, W, met, pick) {
   let cx, cy, s, q = 0;
   if (fit) {
     const X = tr.map(p => p[0]), Y = tr.map(p => p[1]), a = Math.min(...X), b = Math.max(...X), d = Math.min(...Y), e = Math.max(...Y);
-    cx = (a + b) / 2; cy = (d + e) / 2; s = Math.min((r.width - 60) / Math.max(b - a, 80), (r.height - 60) / Math.max(e - d, 80)); all = true;
+    cx = (a + b) / 2; cy = (d + e) / 2; s = Math.min((r.width - 60) / Math.max(b - a, 80), (r.height - 60) / Math.max(e - d, 80));
     if (pick) { [cx, cy] = pick.xy; s = Math.max(s, Math.min(r.width, r.height) / 320); }              // one place: come close enough to recognise the corner
-  } else { [cx, cy] = tr.at(-1); cx += view.x; cy += view.y; s = Math.min(r.width, r.height) / view.span; q = W.rot * Math.PI / 180; all ||= view.span > 420; }
+  } else { [cx, cy] = tr.at(-1); cx += view.x; cy += view.y; s = Math.min(r.width, r.height) / view.span; q = W.rot * Math.PI / 180; }
   const cos = Math.cos(q), sin = Math.sin(q);
   const P = p => { const x = (p[0] - cx) * s, y = (p[1] - cy) * s; return [r.width / 2 + x * cos - y * sin, r.height / 2 - x * sin - y * cos]; };
-  const led = !fit && W.lead; all ||= led;
-  c.lineWidth = s < 0.5 ? 0.6 : 1.2; c.beginPath();
-  const reach = Math.hypot(r.width, r.height) / 2 / s + 15;            // skip what is off the screen
-  segs.forEach((g, i) => { if ((all || met.has(i)) && Math.abs(g[0][0] - cx) < reach && Math.abs(g[0][1] - cy) < reach) { c.moveTo(...P(g[0])); c.lineTo(...P(g[1])); } });
-  c.stroke();
+  const led = !fit && W.lead;
+  // How much ink each step of street gets, in a few shades. Neighbouring steps of one street in one shade make one line.
+  const reach = Math.hypot(r.width, r.height) / 2 / s + 15, edge = !fit && !all, SHADES = 12;            // skip what is off the screen
+  const I = rgb(INK), Q = rgb(PAPER), grey = n => `rgb(${I.map((v, j) => Math.round(Q[j] + (v - Q[j]) * n / SHADES)).join(',')})`;
+  const lines = new Map(); let last = -2, run = null;
+  segs.forEach((g, i) => {
+    if (Math.abs(g[0][0] - cx) > reach || Math.abs(g[0][1] - cy) > reach) return;
+    let a = all ? 1 : Math.max(ease(known[i] ?? Infinity, LOOK.near, LOOK.far), LOOK.pale);
+    if (edge) { const [x, y] = P(g[0]); a *= ease(Math.hypot(x / r.width * 2 - 1, y / r.height * 2 - 1), ...LOOK.edge); }
+    const n = Math.round(a * SHADES); if (!n) return;
+    const key = n * 3 + g.kind;
+    if (last === i - 1 && run.key === key && segs[last].way === g.way) run.push(g[1]);
+    else { run = [g[0], g[1]]; run.key = key; (lines.get(key) ?? lines.set(key, []).get(key)).push(run); }
+    last = i;
+  });
+  const thin = s >= 0.8 ? 1 : s >= 0.3 ? 0.65 : 0.45;                   // palest first and finest first, so ink sits on top
+  [...lines.keys()].sort((a, b) => (a / 3 | 0) - (b / 3 | 0) || b % 3 - a % 3).forEach(key => {
+    c.strokeStyle = grey(key / 3 | 0); c.lineWidth = LOOK.weight[key % 3] * thin; c.beginPath();
+    for (const ln of lines.get(key)) { c.moveTo(...P(ln[0])); for (let j = 1; j < ln.length; j++) c.lineTo(...P(ln[j])); }
+    c.stroke();
+  });
+  c.strokeStyle = INK;
   const line = (w, ink, path) => { c.strokeStyle = ink; c.lineWidth = w; c.beginPath(); path(); c.stroke(); c.strokeStyle = INK; };
   const gap = i => i && dist(tr[i - 1], tr[i]) > 60;                     // the phone slept here: nobody knows the way you took
-  const walked = () => tr.forEach((p, i) => i && !gap(i) ? c.lineTo(...P(p)) : c.moveTo(...P(p)));
+  const runs = []; tr.forEach((p, i) => (i && !gap(i) ? runs.at(-1) : runs[runs.length] = []).push(p));
+  const soft = runs.map(smooth), walked = () => soft.forEach(run => run.forEach((p, j) => j ? c.lineTo(...P(p)) : c.moveTo(...P(p))));
   line(7, PAPER, walked); line(led ? 2 : 3, INK, walked);
   c.setLineDash([2, 6]); line(2, INK, () => tr.forEach((p, i) => { if (gap(i)) { c.moveTo(...P(tr[i - 1])); c.lineTo(...P(p)); } })); c.setLineDash([]);
   if (led && W.goal) {                                                   // the way ahead is the strongest line on the map, dotted where it leaves the street
@@ -140,7 +174,7 @@ function frame() {
   if (view.mine) return; const m = W.lead && W.goal ? dist(W.trail.at(-1), W.goal) * 2.5 : 0;
   view.span = W.lead && W.goal ? [130, 180, 240, 340, 480, 700, 1000, 1500, 2200].find(n => n >= m) ?? 3000 : 240;
 }
-const draw = () => { if (!W) return; turnMap(); frame(); paint($('map'), whole, false, W, met); marks(); };
+const draw = () => { if (!W) return; turnMap(); frame(); paint($('map'), whole, false, W, known); marks(); };
 
 // ---- where to: a neighbourhood gives you a direction, not a route. Everything on the way still counts.
 // A city you pick stays until the page is opened again; a real walk always goes by where you are.
@@ -176,7 +210,7 @@ function locate() {
 // ---- walking
 function begin(isSim) {
   W = { t0: 0, home: null, trail: [], found: [], seen: new Set(), last: -Infinity, active: null, late: false, lead: null, offer: null, met: 0, side: '', rating: null, rot: 0, goal: null, route: null, along: 0, tried: -Infinity, told: null, lined: false, moving: false, area, until: 0, title: '', log: [], sim: isSim, way: null, paused: 0, near: null };
-  met = new Set(); view = { span: 240, x: 0, y: 0 }; show('walk'); say('Finding you…', 'This works best under open sky.');
+  known = new Float32Array(segs.length).fill(Infinity); view = { span: 240, x: 0, y: 0 }; show('walk'); say('Finding you…', 'This works best under open sky.');
 }
 let changing = null;
 function fix(lat, lon, err, ms) {
@@ -196,7 +230,8 @@ function fix(lat, lon, err, ms) {
   if (dist(W.way[1], pt) >= 12) W.way = [W.way[1], pt];
   check(pt, ms); draw();
 }
-function reveal(pt) { segs.forEach((g, i) => { if (dist(g[0], pt) < 32 || dist(g[1], pt) < 32) met.add(i); }); }
+// How close your path came to every step of street. The map draws from it.
+function reveal(pt, into = known) { segs.forEach((g, i) => { const d = Math.min(dist(g[0], pt), dist(g[1], pt)); if (d < into[i]) into[i] = d; }); }
 function check(pt, ms) {
   W.now = ms; keep();
   if (W.paused) return;
@@ -472,7 +507,7 @@ const length = w => { let m = 0; w.trail.forEach((p, i) => { if (i) m += dist(p,
 const count = w => `${w.found.length} ${w.found.length === 1 ? 'place' : 'places'}`;
 function album(w, past) {
   if ((w.city ?? FIRST) !== city.id) return enter(w.city ?? FIRST).then(() => album(w, past), () => {});
-  const near = new Set(); w.trail.forEach(pt => segs.forEach((g, i) => { if (dist(g[0], pt) < 32) near.add(i); }));
+  const near = new Float32Array(segs.length).fill(Infinity); w.trail.forEach(pt => reveal(pt, near));
   open = { w, near, pick: null, past }; show('sum'); $('sum').scrollTop = 0;
   $('save').hidden = past; $('del').hidden = !past; $('del').textContent = 'Delete this walk';
   $('list').replaceChildren(...w.found.map(p => {
