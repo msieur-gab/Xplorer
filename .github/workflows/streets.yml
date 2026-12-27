@@ -1,0 +1,18 @@
+name: Refresh streets
+on:
+  workflow_dispatch:
+  push:
+    paths: [tools/fetch-osm.mjs]
+permissions:
+  contents: write
+jobs:
+  streets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tools/fetch-osm.mjs
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || (git commit -m "Refresh streets from OpenStreetMap" && git push)
