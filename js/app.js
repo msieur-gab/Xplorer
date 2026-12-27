@@ -225,12 +225,27 @@ document.querySelectorAll('.shoot').forEach(b => b.onclick = () => { if (W?.home
 $('cam').onchange = async () => {
   const f = $('cam').files[0]; $('cam').value = ''; if (!f || !W) return;
   try {
-    const key = await Print.make(f); let p = here();
+    const key = await Print.make(f); let p = here(); const made = !p;
     if (!p) { p = { id: 'own-' + Date.now(), own: true, name: 'A find of your own', text: '', xy: W.trail.at(-1), gps: W.gps, share: false, t: Date.now() }; W.found.push(p); }
-    (p.prints ??= []).push(key); keep(true); draw();
+    (p.prints ??= []).push(key); fresh = { p, key, made }; calm($('bin')); keep(true); draw();
     const i = await Print.image(key); $('fresh').replaceChildren(i); $('about').replaceChildren(...p.own ? [form(p, () => keep(true))] : []); $('paper').hidden = false; $('paper').scrollTop = 0;
   } catch { $('d').hidden = false; $('d').textContent = 'That picture could not be printed. Try another one.'; }
 };
+// Removing asks for a second tap, so nothing is lost by accident.
+let fresh = null;
+const calm = b => { clearTimeout(b.wait); b.sure = false; b.textContent = b.dataset.say; };
+function twice(b, label, act) {
+  b.dataset.say = label; calm(b);
+  b.onclick = () => { if (b.sure) { calm(b); return act(); } b.sure = true; b.textContent = 'Tap again to remove'; b.wait = setTimeout(() => calm(b), 3000); };
+  return b;
+}
+function unprint(p, key) { Print.drop(key); p.prints = p.prints.filter(k => k !== key); }
+twice($('bin'), 'Remove this picture', () => {
+  $('paper').hidden = true; if (!fresh || !W) return;
+  unprint(fresh.p, fresh.key); if (fresh.made) W.found = W.found.filter(p => p !== fresh.p);      // the find came with the picture, and goes with it
+  fresh = null; keep(true); draw();
+});
+
 // A find of your own has a name, a sentence and an exact position. It is private until you say otherwise.
 function form(p, done) {
   const f = document.createElement('div'), field = (label, key, max) => {
@@ -342,10 +357,17 @@ async function look(p) {
   const t = document.createElement('p'); t.textContent = `${clock(p.t)}. ${p.text}`; d.append(t);
   if (p.own || p.id.startsWith('own-')) {
     t.textContent = `${clock(p.t)}.`;
-    d.append(form(p, () => { $('list').children[w.found.indexOf(p)].firstChild.textContent = p.name; const all = read(PAST) ?? [], i = all.findIndex(x => x.t0 === w.t0); if (i >= 0) { all[i] = slim(w); write(PAST, all); } }));
+    d.append(form(p, () => { $('list').children[w.found.indexOf(p)].firstChild.textContent = p.name; store(w); }));
   }
-  for (const k of p.prints ?? []) { const i = await Print.image(k); if (i) d.append(i); }
+  for (const k of p.prints ?? []) { const i = await Print.image(k); if (!i) continue;
+    const b = document.createElement('button'); b.className = 'plain small'; d.append(i, twice(b, 'Remove this picture', () => { unprint(p, k); store(w); i.remove(); b.remove(); }));
+  }
+  if (p.own || p.id.startsWith('own-')) {
+    const b = document.createElement('button'); b.className = 'plain small';
+    d.append(twice(b, 'Remove this find', () => { p.prints?.forEach(Print.drop); w.found = w.found.filter(x => x !== p); store(w); album(w, open.past); }));
+  }
 }
+function store(w) { const all = read(PAST) ?? [], i = all.findIndex(x => x.t0 === w.t0); if (i >= 0) { all[i] = slim(w); write(PAST, all); } }
 $('smap').onclick = e => {
   if (!open?.P) return; const r = $('smap').getBoundingClientRect(), at = [e.clientX - r.left, e.clientY - r.top];
   const n = open.w.found.map(p => [dist(open.P(p.xy), at), p]).sort((a, b) => a[0] - b[0])[0]; look(n && n[0] < 32 ? n[1] : null);
