@@ -83,12 +83,18 @@ function point(e) {
   if (e.alpha === null || !e.absolute && e.type !== 'deviceorientationabsolute') return;
   const h = (360 - e.alpha) % 360;
   compassDeg = compassDeg === null ? h : (compassDeg + Route.diff(compassDeg, h) * 0.3 + 360) % 360; compassAt = Date.now();
+  if (!W && Date.now() - drawnAt > 200) {                               // on the first screen: a compass to check
+    drawnAt = Date.now(); const N = Math.sin(compassDeg * Math.PI / 180), E = Math.cos(compassDeg * Math.PI / 180);
+    $('compass').innerHTML = '<span id="needle">↑</span> Compass: the arrow points north. You are facing <span></span>.';
+    $('needle').style.transform = `rotate(${-compassDeg}deg)`; $('compass').lastElementChild.textContent = `${compass([0, 0], [N, E])}, ${Math.round(compassDeg)}°`;
+  }
   if (!W?.home || !$('pocket').hidden || Date.now() - drawnAt < 200) return;
   if (!W.sim && Date.now() - W.lastFix > 12e3) W.moving = false;
   drawnAt = Date.now();
   if (W.goal && !W.moving) guide(W.goal, W.title, W.trail.at(-1), false, W.now); else turnMap() && draw();
 }
 addEventListener('deviceorientationabsolute', point);
+setTimeout(() => { if (compassDeg === null) $('compass').textContent = 'No compass signal. Allow motion sensors for this site in Chrome; until then, your direction comes from walking.'; }, 4000);
 // While being led, what is ahead of you is at the top. While wandering, north is.
 function turnMap() {
   const f = facing(), want = W.goal && f !== null ? f : 0;
@@ -235,14 +241,36 @@ $('save').onclick = () => {
   a.href = URL.createObjectURL(new Blob([JSON.stringify({ rules: RULES, log: W.log.map(l => ({ ...l, t: new Date(l.t).toISOString() })) }, null, 1)], { type: 'application/json' }));
   a.download = 'xplorer-walk.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
-$('again').onclick = () => { W = null; show('home'); };
+$('again').onclick = () => { W = null; show('home'); update(false); };
 addEventListener('resize', draw);
 
 fetch('data/places.json').then(r => r.json()).then(l => { places = l.map(p => ({ ...p, xy: xy(...p.at) })); }).catch(() => { $('state').textContent = 'The places could not load. Reopen the page.'; });
 loadStreets();
+// ---- version: always say which one is running, and never leave someone on an old one
+const V = self.XPLORER_VERSION, note = t => { $('v').textContent = `Version ${V}${t ? '. ' + t : ''}`; };
+note('');
+let reg = null;
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { reg = r; }).catch(() => {});
   // A new release appears at once, but never interrupts a walk.
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !W) location.reload(); });
 }
+async function latest() {
+  const t = await (await fetch('js/version.js?' + Date.now(), { cache: 'no-store' })).text();
+  return +t.match(/VERSION = (\d+)/)[1];
+}
+async function update(asked) {
+  if (asked) note('Checking…');
+  let n; try { n = await latest(); } catch { return asked && note('No connection to check.'); }
+  if (n <= V) return note(asked ? 'This is the latest.' : '');
+  note(`Version ${n} is ready${W ? ' after your walk' : ', loading…'}`);
+  if (W) return;
+  // Start clean: remove this app's own saved files only, then load the new ones.
+  for (const k of await caches.keys()) if (k.startsWith('xplorer-')) await caches.delete(k);
+  await reg?.unregister(); location.reload();
+}
+$('check').onclick = () => update(true);
+// An installed app can stay open for days, so look again each time it comes back.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) update(false); });
+update(false);

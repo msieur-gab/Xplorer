@@ -21,3 +21,5 @@ p{margin:0 0 16px;max-width:34em}
 #pocket{background:#000;color:#666;display:flex;align-items:flex-end;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none;z-index:9}
 #sum canvas{width:100%;height:46vh;display:block;margin-bottom:12px}
 ul{list-style:none;padding:0;margin:0 0 20px}li{padding:10px 0;border-top:1px solid #000}
+#ver{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #000;padding-top:14px}
+#needle{display:inline-block;width:1em;text-align:center}
