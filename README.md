@@ -4,9 +4,11 @@ A way to discover a city without looking at a screen.
 
 You start anywhere. The phone guides your steps to a first discovery, street by street: hold it flat, and what is ahead of you is at the top of the map. Then you put it away and wander. When something nearby is worth a look, you feel it: one touch for left, two for right, three for ahead, one long when you are there, two long to turn back. If it stays silent, just walk.
 
-The map is black on white and starts empty. Streets appear as you walk them, so the map shows what you discovered instead of giving it away. Hold it to see every street; double-tap to see the whole walk.
+The map is black on white and starts empty. Streets appear as you walk them, so the map shows what you discovered instead of giving it away. Tap it to see the neighbourhood, pinch and drag to look around, hold it to see every street.
 
 This first version covers four parts of Valencia: El Carmen, the old town around Plaça de la Reina and Plaça de la Mare de Déu, Russafa and El Cabanyal. You don't choose one: it leads you to whatever is nearest. It is a test on a phone, before the touches move to the wrist and the map to an e-ink screen.
+
+**Pause** whenever a place deserves more time: nothing touches you, the clock waits, and up to three other places close by are listed. Pictures come out like those of a thermal-printer camera, 384 black dots wide, and mark the place you are at or a find of your own. Finished walks can be opened again; tap a place to find it on the map.
 
 ## Run it
 
@@ -30,6 +32,6 @@ Streets come from OpenStreetMap as plain coordinates, in `data/streets.json`. Th
 
 ## Privacy
 
-Your position and track stay on the phone. Nothing is sent anywhere: streets and places are part of the app.
+Your position, walks and pictures stay on the phone. Only the dotted print of a picture is kept, not the photo. Nothing is sent anywhere: streets and places are part of the app.
 
 Streets © OpenStreetMap contributors, ODbL. Most places are positioned from OpenStreetMap, a few are approximate; opening hours were checked on 27 December 2026.

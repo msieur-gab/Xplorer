@@ -2,14 +2,14 @@
 // and nothing outside that prefix is ever read or deleted.
 importScripts('js/version.js');
 const SHELL = `xplorer-shell-${self.XPLORER_VERSION}`;
-const FILES = ['./', 'index.html', 'css/style.css', 'js/version.js', 'js/core.js', 'js/route.js', 'js/app.js', 'data/places.json', 'data/streets.json', 'manifest.webmanifest', 'icons/icon.svg'];
+const FILES = ['./', 'index.html', 'css/style.css', 'js/version.js', 'js/core.js', 'js/route.js', 'js/print.js', 'js/app.js', 'data/places.json', 'data/streets.json', 'manifest.webmanifest', 'icons/icon.svg'];
 
 // The whole release is saved together, past the browser's own cache, so versions never mix.
 self.addEventListener('install', e => e.waitUntil(
   caches.open(SHELL).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 
 self.addEventListener('activate', e => e.waitUntil(
-  caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('xplorer-') && k !== SHELL).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+  caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('xplorer-shell-') && k !== SHELL).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || e.request.cache === 'no-store' || !e.request.url.startsWith(self.registration.scope)) return;

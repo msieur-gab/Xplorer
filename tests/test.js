@@ -28,4 +28,6 @@ const segs = []; for (const w of require('../data/streets.json')) for (let i = 1
 const G = R.graph(segs), starts = { reina: [39.4745, -.3752], serrans: [39.4790, -.3760], russafa: [39.4615, -.3730], cabanyal: [39.4700, -.3310] };
 for (const [n, s] of Object.entries(starts)) { const a = C.xy(...s), q = C.nearest(P, new Set(), a, at('2026-12-28T11:00')), w = R.find(G, a, q.xy); assert.ok(w, n); const d = C.dist(a, q.xy); assert.ok(w.length < d * 2.2 + 60, n); console.log(n, '->', q.name, Math.round(d), 'm straight,', Math.round(w.length), 'm walking,', w.turns.length, 'turns'); }
 for (const p of P) { const near = P.filter(q => q !== p).map(q => R.find(G, q.xy, p.xy)).filter(Boolean); assert.ok(near.length, p.id + ' cannot be reached'); }
+const Pr = require('../js/print.js'), grey = Float32Array.from({ length: 6400 }, (_, i) => (i % 80) / 79 * 255), ink = Pr.dots(grey, 80, 80);
+const sum = (a, b) => ink.reduce((s, v, i) => s + (i % 80 >= a && i % 80 < b ? v : 0), 0); assert.ok(sum(0, 20) > sum(30, 50) && sum(30, 50) > sum(60, 80));
 console.log('all good');

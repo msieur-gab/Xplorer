@@ -1,2 +1,2 @@
 // The one place the version lives. Both the page and the service worker read it. Raise it with every release.
-self.XPLORER_VERSION = 6;
+self.XPLORER_VERSION = 7;

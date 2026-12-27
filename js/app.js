@@ -1,11 +1,11 @@
 const $ = id => document.getElementById(id);
 const { xy, dist, side, compass, nearest, far, choose, snap, RULES } = Core;
 const TOUCH = { left: [180], right: [180, 160, 180], ahead: [90, 110, 90, 110, 90], here: [900], back: [350, 250, 350] };
-let places = [], segs = [], met = new Set(), hours = 2, W = null, whole = false, wide = false, lock = null, watch = null, sim = null;
+let places = [], segs = [], met = new Set(), hours = 2, W = null, whole = false, view = { span: 240, x: 0, y: 0 }, lock = null, watch = null, sim = null;
 
 const touch = k => navigator.vibrate?.(TOUCH[k]);
 const show = id => ['home', 'walk', 'sum'].forEach(s => $(s).hidden = s !== id);
-const say = (t, d = '', rate = false) => { $('t').textContent = t; $('d').textContent = d; $('d').hidden = !d; $('rate').hidden = !rate; $('point').hidden = true; draw(); };
+const say = (t, d = '', rate = false) => { $('t').textContent = t; $('d').textContent = d; $('d').hidden = !d; $('rate').hidden = !rate; $('point').hidden = $('stay').hidden = true; draw(); };
 const idle = () => { say('Just walk'); $('point').hidden = false; };
 
 // ---- streets: shipped with the app
@@ -29,7 +29,7 @@ async function loadStreets() {
 }
 
 // ---- drawing: black on white, nothing else
-function paint(cv, all, fit) {
+function paint(cv, all, fit, W, met, pick) {
   const r = cv.getBoundingClientRect(), k = devicePixelRatio || 1;
   if (!r.width || !W) return;
   cv.width = r.width * k; cv.height = r.height * k;
@@ -41,10 +41,10 @@ function paint(cv, all, fit) {
   if (fit) {
     const X = tr.map(p => p[0]), Y = tr.map(p => p[1]), a = Math.min(...X), b = Math.max(...X), d = Math.min(...Y), e = Math.max(...Y);
     cx = (a + b) / 2; cy = (d + e) / 2; s = Math.min((r.width - 60) / Math.max(b - a, 80), (r.height - 60) / Math.max(e - d, 80));
-  } else { [cx, cy] = tr.at(-1); s = Math.min(r.width, r.height) / 240; q = W.rot * Math.PI / 180; }
+  } else { [cx, cy] = tr.at(-1); cx += view.x; cy += view.y; s = Math.min(r.width, r.height) / view.span; q = W.rot * Math.PI / 180; all ||= view.span > 420; }
   const cos = Math.cos(q), sin = Math.sin(q);
   const P = p => { const x = (p[0] - cx) * s, y = (p[1] - cy) * s; return [r.width / 2 + x * cos - y * sin, r.height / 2 - x * sin - y * cos]; };
-  c.lineWidth = 1.2; c.beginPath();
+  c.lineWidth = view.span > 800 && !fit ? 0.8 : 1.2; c.beginPath();
   const reach = Math.hypot(r.width, r.height) / 2 / s + 15;            // skip what is off the screen
   segs.forEach((g, i) => { if ((all || met.has(i)) && Math.abs(g[0][0] - cx) < reach && Math.abs(g[0][1] - cy) < reach) { c.moveTo(...P(g[0])); c.lineTo(...P(g[1])); } });
   c.stroke();
@@ -56,17 +56,19 @@ function paint(cv, all, fit) {
   const [hx, hy] = P(W.home);
   c.lineWidth = 3; c.fillStyle = '#fff'; c.fillRect(hx - 8, hy - 8, 16, 16); c.strokeRect(hx - 8, hy - 8, 16, 16);
   c.fillStyle = '#000';
-  W.found.forEach(p => { c.beginPath(); c.arc(...P(p.xy), 6, 0, 7); c.fill(); });
+  W.found.forEach(p => { c.beginPath(); c.arc(...P(p.xy), 6, 0, 7); c.fill(); if (p === pick) { c.lineWidth = 3; c.beginPath(); c.arc(...P(p.xy), 15, 0, 7); c.stroke(); } });
+  if (!fit) W.near?.forEach(p => { c.fillStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.arc(...P(p.xy), 6, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#000'; });
   const face = facing();
   if (cv === $('map') && face !== null) {                                // where you are facing
     const [x, y] = P(tr.at(-1)), t = (face - (fit ? 0 : W.rot)) * Math.PI / 180;
     c.save(); c.translate(x, y); c.rotate(t); c.beginPath(); c.moveTo(0, -30); c.lineTo(11, -12); c.lineTo(-11, -12); c.fill(); c.restore();
   }
   if (!fit || cv === $('map')) { c.fillStyle = '#fff'; c.lineWidth = 4; c.beginPath(); c.arc(...P(tr.at(-1)), 9, 0, 7); c.fill(); c.stroke(); }
+  return P;
 }
 // Beyond the known streets, an arrow at the edge of the map. While the map is turned, an N shows north.
 function marks() {
-  const cv = $('map'), r = cv.getBoundingClientRect(); if (!W?.trail.length || wide) return;
+  const cv = $('map'), r = cv.getBoundingClientRect(); if (!W?.trail.length || view.x || view.y) return;
   const p = W.trail.at(-1), R = Math.min(r.width, r.height) / 2 - 24, c = cv.getContext('2d');
   c.fillStyle = '#000';
   if (W.goal && !W.route) {
@@ -101,12 +103,12 @@ function turnMap() {
   if (Math.abs(Route.diff(W.rot, want)) < (want ? 8 : 0.1)) return Math.abs(Route.diff(W.faced ?? -999, f ?? 0)) > 8 && (W.faced = f, true);
   W.rot = want; W.faced = f; return true;
 }
-const draw = () => { if (!W) return; turnMap(); paint($('map'), whole, wide); marks(); };
+const draw = () => { if (!W) return; turnMap(); paint($('map'), whole, false, W, met); marks(); };
 
 // ---- walking
 function begin(isSim) {
-  W = { t0: 0, home: null, trail: [], found: [], seen: new Set(), last: -Infinity, active: null, homing: false, guide: true, target: null, rot: 0, goal: null, route: null, along: 0, tried: -Infinity, told: null, lined: false, moving: false, title: '', log: [], sim: isSim, way: null };
-  met = new Set(); wide = false; show('walk'); say('Finding you…', 'This works best under open sky.');
+  W = { t0: 0, home: null, trail: [], found: [], seen: new Set(), last: -Infinity, active: null, homing: false, guide: true, target: null, rot: 0, goal: null, route: null, along: 0, tried: -Infinity, told: null, lined: false, moving: false, title: '', log: [], sim: isSim, way: null, paused: 0, near: null, pinned: false };
+  met = new Set(); view = { span: 240, x: 0, y: 0 }; show('walk'); say('Finding you…', 'This works best under open sky.');
 }
 function fix(lat, lon, err, ms) {
   if (!W) return;
@@ -123,11 +125,12 @@ function fix(lat, lon, err, ms) {
 }
 function reveal(pt) { segs.forEach((g, i) => { if (dist(g[0], pt) < 32 || dist(g[1], pt) < 32) met.add(i); }); }
 function check(pt, ms) {
-  W.now = ms;
+  W.now = ms; keep();
+  if (W.paused) return;
   const [a, b] = W.way, moving = W.moving = dist(a, b) > 5 && ms - W.lastFix < 12e3;
   if (W.active) {
     if (dist(pt, W.active.xy) <= (W.active.r ?? RULES.arrive)) {
-      const p = W.active; W.active = null; W.found.push(p); W.log.push({ t: ms, e: 'found', id: p.id });
+      const p = W.active; W.active = null; W.pinned = false; W.found.push({ ...p, t: ms }); W.log.push({ t: ms, e: 'found', id: p.id });
       touch('here'); W.rating = p.id; return say(p.name, p.text, true);
     }
     if (ms - W.last > RULES.letGo) { W.log.push({ t: ms, e: 'let go', id: W.active.id }); W.active = null; idle(); }
@@ -151,13 +154,13 @@ function check(pt, ms) {
 // Lead to the nearest place that makes sense now, street by street.
 function lead(pt, a, b, moving, ms) {
   // Keep one destination, unless the walk has clearly gone towards something else.
-  const N = nearest(places, W.seen, pt, ms), keep = W.target && Core.timely(W.target, ms) && dist(pt, N.xy) > dist(pt, W.target.xy) * 0.6;
-  const T = keep ? W.target : W.target = N;
+  const N = nearest(places, W.seen, pt, ms), same = W.target && (W.pinned || Core.timely(W.target, ms) && N && dist(pt, N.xy) > dist(pt, W.target.xy) * 0.6);
+  const T = same ? W.target : W.target = N;
   if (!T) { free(); say(places.length ? 'Nothing to point to now' : 'No places loaded', places.length ? 'Just walk. Something may open later.' : 'Reopen the app while online.'); return; }
   if (dist(pt, T.xy) <= (T.r ?? RULES.arrive)) { free(); W.active = T; W.seen.add(T.id); W.last = ms; return check(pt, ms); }
-  guide(T.xy, W.found.length ? 'Something for you' : 'Your first discovery', pt, moving, ms);
+  guide(T.xy, W.pinned ? T.name : W.found.length ? 'Something for you' : 'Your first discovery', pt, moving, ms);
 }
-const free = () => { W.guide = false; W.target = W.goal = W.route = null; W.lined = false; };
+const free = () => { W.guide = W.pinned = false; W.target = W.goal = W.route = null; W.lined = false; };
 
 // Steps to a point: the next turn on screen, a touch just before it, two long ones when going the wrong way.
 let net = null;
@@ -194,11 +197,60 @@ function guide(goal, title, pt, moving, ms) {
   if (m <= 24 && W.told !== T) { W.told = T; touch(s); W.log.push({ t: ms, e: 'turn', side: s }); }
   say(title, T && m <= 24 ? `Turn ${s} now. ${left}` : T && m < 150 ? `In ${far(m)}, turn ${s}. ${left}` : `Straight on. ${left}`);
 }
+
+// ---- staying: nothing touches you, the clock waits, and you can see what else is close
+function stay() {
+  if (!W?.home || W.paused) return go();
+  W.paused = Date.now(); free(); const pt = W.trail.at(-1);
+  W.near = places.filter(p => !W.found.some(f => f.id === p.id) && Core.timely(p, W.now)).map(p => ({ ...p, m: dist(pt, p.xy) })).filter(p => p.m < 230).sort((a, b) => a.m - b.m).slice(0, 3);
+  $('pause').textContent = 'Walk on'; $('t').textContent = here()?.name ?? 'Paused'; $('d').hidden = false;
+  $('d').textContent = W.near.length ? 'Take your time. Also close by:' : 'Take your time. Nothing else is open close by.';
+  $('rate').hidden = $('point').hidden = true; $('stay').hidden = false;
+  $('near').replaceChildren(...W.near.map(p => { const b = document.createElement('button'), s = document.createElement('small'); b.textContent = p.name; s.textContent = ` ${far(p.m)}. ${p.text}`; b.append(s); b.onclick = () => go(p); return b; }));
+  draw();
+}
+function go(p) {
+  if (!W?.paused) return;
+  const d = Date.now() - W.paused; W.t0 += W.sim ? 0 : d; W.last += W.sim ? 0 : d; W.paused = 0; W.near = null; $('pause').textContent = 'Pause'; idle();
+  if (p) { W.guide = W.pinned = true; W.target = places.find(q => q.id === p.id); W.seen.add(p.id); check(W.trail.at(-1), W.now); }
+}
+$('pause').onclick = stay; $('linger').onclick = stay;
+// The place you are at, if any: a picture belongs to it. Otherwise it marks a find of your own.
+const here = () => { const p = W.found.at(-1); return p && dist(p.xy, W.trail.at(-1)) < 80 ? p : null; };
+document.querySelectorAll('.shoot').forEach(b => b.onclick = () => { if (W?.home) { keep(true); $('cam').click(); } });
+$('cam').onchange = async () => {
+  const f = $('cam').files[0]; $('cam').value = ''; if (!f || !W) return;
+  try {
+    const key = await Print.make(f); let p = here();
+    if (!p) { p = { id: 'own-' + Date.now(), name: 'A find of your own', text: '', xy: W.trail.at(-1), t: Date.now() }; W.found.push(p); }
+    (p.prints ??= []).push(key); keep(true); draw();
+    const i = await Print.image(key); $('fresh').replaceChildren(i); $('paper').hidden = false;
+  } catch { $('d').hidden = false; $('d').textContent = 'That picture could not be printed. Try another one.'; }
+};
+$('paper').onclick = () => { $('paper').hidden = true; };
+
+// ---- memory: the walk in progress survives a closed app; finished walks stay on this phone
+const LIVE = 'xplorer-live', PAST = 'xplorer-walks', r1 = p => [Math.round(p[0]), Math.round(p[1])];
+const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const write = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const slim = w => ({ t0: w.t0, home: r1(w.home), trail: w.trail.map(r1), found: w.found.map(({ id, name, text, xy, t, prints }) => ({ id, name, text, xy: r1(xy), t, prints })) });
+let kept = 0;
+function keep(now) {
+  if (!W?.home || W.sim || !now && Date.now() - kept < 5000) return; kept = Date.now();
+  write(LIVE, { ...slim(W), seen: [...W.seen], hours, log: W.log, at: Date.now(), guide: W.guide });
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) keep(true); });
+function resume() {
+  const s = read(LIVE); if (!s) return; begin(false);
+  Object.assign(W, { t0: s.t0, home: s.home, trail: s.trail, found: s.found, seen: new Set(s.seen), log: s.log, guide: s.guide, lastFix: Date.now(), now: Date.now(), way: [s.trail.at(-1), s.trail.at(-1)] });
+  hours = s.hours; W.trail.forEach(reveal); s.guide ? say('Welcome back', 'Finding you again…') : idle(); listen();
+}
+
 $('point').onclick = () => { if (!W?.home) return; W.guide = true; W.target = null; check(W.trail.at(-1), W.now); };
 const awake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch {} };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && W && !W.sim) awake(); });
 function stop() {
-  if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; clearInterval(sim); lock?.release?.(); lock = null; $('pocket').hidden = true;
+  if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; clearInterval(sim); lock?.release?.(); lock = null; $('pocket').hidden = true; $('paper').hidden = true; $('pause').textContent = 'Pause';
 }
 
 // ---- controls
@@ -206,46 +258,105 @@ document.querySelectorAll('[data-try]').forEach(b => b.onclick = () => touch(b.d
 $('times').onclick = e => { if (!e.target.dataset.h) return; hours = +e.target.dataset.h; [...$('times').children].forEach(b => b.classList.toggle('on', b === e.target)); };
 $('go').onclick = () => {
   if (!navigator.geolocation) return $('state').textContent = 'This browser cannot read your position.';
-  begin(false); awake(); navigator.vibrate?.(60);
+  begin(false); listen();
+};
+function listen() {
+  awake(); navigator.vibrate?.(60);
   watch = navigator.geolocation.watchPosition(p => fix(p.coords.latitude, p.coords.longitude, p.coords.accuracy, p.timestamp || Date.now()),
     e => (e.code === 1 || !W?.home) && say(e.code === 1 ? 'Location is switched off' : 'No position yet', e.code === 1 ? 'Allow location for this page in your browser, then start again.' : 'Step into the open for a moment.'),
     { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
-};
+}
 $('demo').onclick = () => {
   begin(true);
   const at = xy(39.4752, -0.3757), first = nearest(places, new Set(), at, Date.now());      // from Plaça de la Reina
-  const stops = [at, ...first ? [first.xy] : [], ...['valldigna', 'moret', 'gats', 'julieta'].filter(k => k !== first?.id).map(k => places.find(p => p.id === k).xy)], pts = [];
+  const stops = [at, ...first ? [first.xy] : [], ...['valldigna', 'cccc', 'gats', 'julieta'].filter(k => k !== first?.id).map(k => places.find(p => p.id === k).xy)], pts = [];
   net ??= Route.graph(segs);
   stops.forEach((p, i) => { const r = i && Route.find(net, stops[i - 1], p); if (r) for (let d = 0; d < r.length; d += 8) pts.push(Route.point(r, d)); });
   let i = 0, ms = Date.now();                                            // time runs fast, so the touches fit
-  sim = setInterval(() => { if (i >= pts.length) return clearInterval(sim); ms += 25e3; const p = pts[i++]; fix(...Core.geo(p), 8, ms); }, 260);
+  sim = setInterval(() => { if (W?.paused) return; if (i >= pts.length) return clearInterval(sim); ms += 25e3; const p = pts[i++]; fix(...Core.geo(p), 8, ms); }, 260);
 };
 $('rate').onclick = e => { const r = e.target.dataset.r; if (!r) return; W.log.push({ t: Date.now(), e: r, id: W.rating }); idle(); };
 $('pk').onclick = () => { $('pocket').hidden = false; };
 let hold; $('pocket').onpointerdown = () => hold = setTimeout(() => $('pocket').hidden = true, 900);
 $('pocket').onpointerup = $('pocket').onpointercancel = () => clearTimeout(hold);
 $('pocket').oncontextmenu = $('map').oncontextmenu = e => e.preventDefault();
-let press, tap = 0;
-$('map').onpointerdown = () => press = setTimeout(() => { whole = true; draw(); }, 450);
-$('map').onpointerup = $('map').onpointercancel = () => { clearTimeout(press); if (whole) { whole = false; draw(); } else { const n = Date.now(); if (n - tap < 350) { wide = !wide; draw(); } tap = n; } };
+// The map: tap to see the neighbourhood, tap again to come back. Pinch to zoom, drag to look, hold for every street.
+const fingers = new Map(); let press, moved = false, gap = 0;
+const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+$('map').onpointerdown = e => {
+  $('map').setPointerCapture?.(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (fingers.size === 1) { moved = false; press = setTimeout(() => { if (!moved) { whole = true; draw(); } }, 450); } else { clearTimeout(press); moved = true; gap = spread(); }
+};
+$('map').onpointermove = e => {
+  const o = fingers.get(e.pointerId); if (!o || !W?.trail.length) return;
+  const dx = e.clientX - o[0], dy = e.clientY - o[1];
+  if (fingers.size === 1 && !moved && Math.hypot(dx, dy) < 9) return;
+  clearTimeout(press); moved = true; fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  const r = $('map').getBoundingClientRect(), s = Math.min(r.width, r.height) / view.span, q = W.rot * Math.PI / 180, n = fingers.size, u = dx / s / n, v = -dy / s / n;
+  view.x -= u * Math.cos(q) + v * Math.sin(q); view.y -= -u * Math.sin(q) + v * Math.cos(q);
+  if (n === 2) { const g = spread(); view.span = Math.max(90, Math.min(3000, view.span * gap / (g || 1))); gap = g; }
+  draw();
+};
+$('map').onpointerup = $('map').onpointercancel = e => {
+  if (!fingers.delete(e.pointerId)) return; clearTimeout(press);
+  if (whole) { whole = false; return draw(); }
+  if (moved || e.type === 'pointercancel') return;
+  view = view.span !== 240 || view.x || view.y ? { span: 240, x: 0, y: 0 } : { span: 900, x: 0, y: 0 }; draw();
+};
+
+// ---- looking back
+let open = null;
+const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }), clock = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const length = w => { let m = 0; w.trail.forEach((p, i) => { if (i) m += dist(p, w.trail[i - 1]); }); return (m / 1000).toFixed(1) + ' km'; };
+const count = w => `${w.found.length} ${w.found.length === 1 ? 'place' : 'places'}`;
+function album(w, past) {
+  const near = new Set(); w.trail.forEach(pt => segs.forEach((g, i) => { if (dist(g[0], pt) < 32) near.add(i); }));
+  open = { w, near, pick: null, past }; show('sum'); $('sum').scrollTop = 0;
+  $('stats').textContent = `${day(w.t0)}, ${length(w)}, ${count(w)}.`; $('save').hidden = past; $('del').hidden = !past; $('del').textContent = 'Delete this walk';
+  $('list').replaceChildren(...w.found.map(p => {
+    const li = document.createElement('li'), b = document.createElement('button'), d = document.createElement('div');
+    b.className = 'fold'; b.textContent = p.name; b.setAttribute('aria-expanded', 'false'); d.hidden = true; b.onclick = () => look(open.pick === p ? null : p); li.append(b, d); return li;
+  }));
+  look(null);
+}
+async function look(p) {
+  const { w, near } = open; open.pick = p; open.P = paint($('smap'), false, true, w, near, p);
+  [...$('list').children].forEach((li, i) => { const on = w.found[i] === p; li.firstChild.setAttribute('aria-expanded', on); li.lastChild.hidden = !on; });
+  if (!p) return; const d = $('list').children[w.found.indexOf(p)].lastChild; if (d.childNodes.length) return;
+  const t = document.createElement('p'); t.textContent = `${clock(p.t)}. ${p.text}`; d.append(t);
+  for (const k of p.prints ?? []) { const i = await Print.image(k); if (i) d.append(i); }
+}
+$('smap').onclick = e => {
+  if (!open?.P) return; const r = $('smap').getBoundingClientRect(), at = [e.clientX - r.left, e.clientY - r.top];
+  const n = open.w.found.map(p => [dist(open.P(p.xy), at), p]).sort((a, b) => a[0] - b[0])[0]; look(n && n[0] < 32 ? n[1] : null);
+  if (open.pick) $('list').children[open.w.found.indexOf(open.pick)].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+};
+function shelf() {
+  const past = read(PAST) ?? [], live = read(LIVE); $('cont').hidden = !live || Date.now() - live.at > 4 * 3600e3; $('past').hidden = !past.length;
+  $('walks').replaceChildren(...past.map(w => { const li = document.createElement('li'), b = document.createElement('button'); b.className = 'fold'; b.textContent = `${day(w.t0)}, ${clock(w.t0)}. ${length(w)}, ${count(w)}`; b.onclick = () => album(w, true); li.append(b); return li; }));
+}
+$('cont').onclick = resume;
+let sure = false;
+$('del').onclick = () => {
+  if (!sure) { sure = true; $('del').textContent = 'Tap again to delete it'; return setTimeout(() => { sure = false; $('del').textContent = 'Delete this walk'; }, 3000); }
+  sure = false; open.w.found.forEach(p => p.prints?.forEach(Print.drop)); write(PAST, (read(PAST) ?? []).filter(w => w.t0 !== open.w.t0)); $('again').onclick();
+};
 $('end').onclick = () => {
   stop(); if (!W.home) { W = null; return show('home'); }
   W.log.push({ t: Date.now(), e: 'end' });
-  let m = 0; W.trail.forEach((p, i) => { if (i) m += dist(p, W.trail[i - 1]); });
-  show('sum'); $('stats').textContent = `${(m / 1000).toFixed(1)} km, ${W.found.length} ${W.found.length === 1 ? 'place' : 'places'} found.`;
-  $('list').replaceChildren(...W.found.map(p => { const li = document.createElement('li'); li.textContent = p.name; return li; }));
-  paint($('smap'), false, true);
+  if (!W.sim) { write(LIVE, null); const all = [slim(W), ...read(PAST) ?? []]; all.splice(20).forEach(w => w.found.forEach(p => p.prints?.forEach(Print.drop))); write(PAST, all); }
+  album(W, false);
 };
 $('save').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify({ rules: RULES, log: W.log.map(l => ({ ...l, t: new Date(l.t).toISOString() })) }, null, 1)], { type: 'application/json' }));
   a.download = 'xplorer-walk.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
-$('again').onclick = () => { W = null; show('home'); update(false); };
-addEventListener('resize', draw);
+$('again').onclick = () => { W = null; open = null; show('home'); shelf(); update(false); };
+addEventListener('resize', () => { draw(); open && look(open.pick); });
 
 fetch('data/places.json').then(r => r.json()).then(l => { places = l.map(p => ({ ...p, xy: xy(...p.at) })); }).catch(() => { $('state').textContent = 'The places could not load. Reopen the page.'; });
-loadStreets();
+loadStreets(); shelf();
 // ---- version: always say which one is running, and never leave someone on an old one
 const V = self.XPLORER_VERSION, note = t => { $('v').textContent = `Version ${V}${t ? '. ' + t : ''}`; };
 note('');
@@ -267,7 +378,7 @@ async function update(asked) {
   note(`Version ${n} is ready${W ? ' after your walk' : ', loading…'}`);
   if (W) return;
   // Start clean: remove this app's own saved files only, then load the new ones.
-  for (const k of await caches.keys()) if (k.startsWith('xplorer-')) await caches.delete(k);
+  for (const k of await caches.keys()) if (k.startsWith('xplorer-shell-')) await caches.delete(k);
   await reg?.unregister(); location.reload();
 }
 $('check').onclick = () => update(true);
