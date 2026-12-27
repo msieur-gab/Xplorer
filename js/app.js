@@ -1,6 +1,7 @@
 const $ = id => document.getElementById(id);
 const { xy, dist, side, compass, nearest, far, choose, snap, RULES } = Core;
 const TOUCH = { left: [180], right: [180, 160, 180], ahead: [90, 110, 90, 110, 90], here: [900], back: [350, 250, 350] };
+let INK = '#000', PAPER = '#fff';
 let places = [], segs = [], met = new Set(), hours = 2, W = null, whole = false, view = { span: 240, x: 0, y: 0 }, lock = null, watch = null, sim = null;
 
 const touch = k => navigator.vibrate?.(TOUCH[k]);
@@ -34,8 +35,8 @@ function paint(cv, all, fit, W, met, pick) {
   if (!r.width || !W) return;
   cv.width = r.width * k; cv.height = r.height * k;
   const c = cv.getContext('2d'); c.scale(k, k);
-  c.fillStyle = '#fff'; c.fillRect(0, 0, r.width, r.height);
-  c.strokeStyle = c.fillStyle = '#000'; c.lineCap = c.lineJoin = 'round';
+  c.fillStyle = PAPER; c.fillRect(0, 0, r.width, r.height);
+  c.strokeStyle = c.fillStyle = INK; c.lineCap = c.lineJoin = 'round';
   const tr = W.trail; if (!tr.length) return;
   let cx, cy, s, q = 0;
   if (fit) {
@@ -54,28 +55,28 @@ function paint(cv, all, fit, W, met, pick) {
     for (let d = W.along + 4; d < R.length; d += 6) c.lineTo(...P(Route.point(R, d))); c.lineTo(...P(R.path.at(-1))); c.stroke(); c.setLineDash([]);
   }
   const [hx, hy] = P(W.home);
-  c.lineWidth = 3; c.fillStyle = '#fff'; c.fillRect(hx - 8, hy - 8, 16, 16); c.strokeRect(hx - 8, hy - 8, 16, 16);
-  c.fillStyle = '#000';
+  c.lineWidth = 3; c.fillStyle = PAPER; c.fillRect(hx - 8, hy - 8, 16, 16); c.strokeRect(hx - 8, hy - 8, 16, 16);
+  c.fillStyle = INK;
   W.found.forEach(p => { c.beginPath(); c.arc(...P(p.xy), 6, 0, 7); c.fill(); if (p === pick) { c.lineWidth = 3; c.beginPath(); c.arc(...P(p.xy), 15, 0, 7); c.stroke(); } });
-  if (!fit) W.near?.forEach(p => { c.fillStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.arc(...P(p.xy), 6, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#000'; });
+  if (!fit) W.near?.forEach(p => { c.fillStyle = PAPER; c.lineWidth = 2.5; c.beginPath(); c.arc(...P(p.xy), 6, 0, 7); c.fill(); c.stroke(); c.fillStyle = INK; });
   const face = facing();
   if (cv === $('map') && face !== null) {                                // where you are facing
     const [x, y] = P(tr.at(-1)), t = (face - (fit ? 0 : W.rot)) * Math.PI / 180;
     c.save(); c.translate(x, y); c.rotate(t); c.beginPath(); c.moveTo(0, -30); c.lineTo(11, -12); c.lineTo(-11, -12); c.fill(); c.restore();
   }
-  if (!fit || cv === $('map')) { c.fillStyle = '#fff'; c.lineWidth = 4; c.beginPath(); c.arc(...P(tr.at(-1)), 9, 0, 7); c.fill(); c.stroke(); }
+  if (!fit || cv === $('map')) { c.fillStyle = PAPER; c.lineWidth = 4; c.beginPath(); c.arc(...P(tr.at(-1)), 9, 0, 7); c.fill(); c.stroke(); }
   return P;
 }
 // Beyond the known streets, an arrow at the edge of the map. While the map is turned, an N shows north.
 function marks() {
   const cv = $('map'), r = cv.getBoundingClientRect(); if (!W?.trail.length || view.x || view.y) return;
   const p = W.trail.at(-1), R = Math.min(r.width, r.height) / 2 - 24, c = cv.getContext('2d');
-  c.fillStyle = '#000';
+  c.fillStyle = INK;
   if (W.goal && !W.route) {
     c.save(); c.translate(r.width / 2, r.height / 2); c.rotate((Route.deg(p, W.goal) - W.rot) * Math.PI / 180);
     c.beginPath(); c.moveTo(0, -R - 14); c.lineTo(12, -R + 10); c.lineTo(-12, -R + 10); c.fill(); c.restore();
   }
-  if (W.rot) { const a = -W.rot * Math.PI / 180; c.font = '500 16px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const x = r.width / 2 + Math.sin(a) * R, y = r.height / 2 - Math.cos(a) * R; c.save(); c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, 13, 0, 7); c.fill(); c.restore(); c.fillText('N', x, y); }
+  if (W.rot) { const a = -W.rot * Math.PI / 180; c.font = '500 16px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const x = r.width / 2 + Math.sin(a) * R, y = r.height / 2 - Math.cos(a) * R; c.save(); c.fillStyle = PAPER; c.beginPath(); c.arc(x, y, 13, 0, 7); c.fill(); c.restore(); c.fillText('N', x, y); }
 }
 
 // ---- which way the phone points
@@ -371,7 +372,14 @@ $('save').onclick = () => {
   a.href = URL.createObjectURL(new Blob([JSON.stringify({ rules: RULES, log: W.log.map(l => ({ ...l, t: new Date(l.t).toISOString() })) }, null, 1)], { type: 'application/json' }));
   a.download = 'xplorer-walk.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
-$('again').onclick = () => { W = null; open = null; show('home'); shelf(); update(false); };
+$('again').onclick = () => { if (W?.sim) W.found.forEach(p => p.prints?.forEach(Print.drop)); W = null; open = null; show('home'); shelf(); update(false); };
+// ---- light or dark: your choice is remembered. Prints stay on white paper either way.
+function tint(dark) {
+  document.documentElement.toggleAttribute('data-dark', dark); $('dark').setAttribute('aria-checked', dark);
+  [INK, PAPER] = dark ? ['#f2f2f2', '#000'] : ['#000', '#fff']; document.querySelector('meta[name=theme-color]').content = PAPER;
+}
+$('dark').onclick = () => { const d = !document.documentElement.hasAttribute('data-dark'); write('xplorer-dark', d || null); tint(d); };
+tint(!!read('xplorer-dark'));
 addEventListener('resize', () => { draw(); open && look(open.pick); });
 
 fetch('data/places.json').then(r => r.json()).then(l => { places = l.map(p => ({ ...p, xy: xy(...p.at) })); }).catch(() => { $('state').textContent = 'The places could not load. Reopen the page.'; });

@@ -7,11 +7,12 @@
 <title>Xplorer</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg">
+<script>try { if (localStorage.getItem('xplorer-dark')) document.documentElement.setAttribute('data-dark', ''); } catch {}</script>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <section id="home">
-<h1>Xplorer</h1>
+<div id="top"><h1>Xplorer</h1><button id="dark" role="switch" aria-checked="false">Dark <i></i></button></div>
 <p>Start anywhere. Your phone guides your steps to a first discovery, then leaves you to wander. It touches you when something nearby is worth a look.</p>
 <p id="feel" class="small">One touch: left. Two: right. Three: ahead. One long: you are there. Two long: turn back.</p>
 <div class="row"><button data-try="left">Left</button><button data-try="right">Right</button><button data-try="ahead">Ahead</button><button data-try="here">Here</button><button data-try="back">Back</button></div>
@@ -27,8 +28,8 @@
 <div id="ver" class="small"><span id="v"></span><button id="check">Check for updates</button></div>
 </section>
 <section id="walk" hidden>
-<canvas id="map" aria-label="Map of your walk"></canvas>
-<div id="card" aria-live="polite"><h2 id="t"></h2><p id="d"></p><button id="point" hidden>Point me to something</button><div class="row" id="rate" hidden style="margin:0"><button id="linger">Stay a while</button><button class="shoot">Picture</button><button data-r="good">Good</button><button data-r="noise">Noise</button></div><div id="stay" hidden><div id="near"></div><button class="shoot">Take a picture</button></div></div>
+<div id="sight"><canvas id="map" aria-label="Map of your walk"></canvas><button id="fab" class="shoot" aria-label="Take a picture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>
+<div id="card" aria-live="polite"><h2 id="t"></h2><p id="d"></p><button id="point" hidden>Point me to something</button><div class="row" id="rate" hidden style="margin:0"><button id="linger">Stay a while</button><button data-r="good">Good</button><button data-r="noise">Noise</button></div><div id="stay" hidden><div id="near"></div></div></div>
 <div id="bar"><button id="pk">Pocket</button><button id="pause">Pause</button><button id="end">End</button></div>
 </section>
 <section id="pocket" hidden><p class="small">Hold to wake</p></section>

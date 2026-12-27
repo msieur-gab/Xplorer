@@ -22,6 +22,8 @@ Any static host over HTTPS works, such as GitHub Pages. Location and vibration n
 - `data/places.json`: the places. One sentence each, when they make sense (`when`) and when they are open (`hours`, Sunday first; 25.5 is 1:30 the next morning; `special` for holidays; `r` when a place is large and counts as reached from further away).
 - `RULES` in `js/core.js`: how close, how often, and how poor the GPS may be before it stays silent.
 
+A switch on the first screen turns everything dark for the evening. Prints stay on white paper.
+
 ## Sharing an address with other apps
 
 Every GitHub Pages site of one account shares the same browser storage. This app keeps to its own folder, and all its saved data is named `xplorer-…`. With each release, raise the number in `js/release.js`: the new files are saved together in the background and used at the next opening. The page never reloads by itself.
