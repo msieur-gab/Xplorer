@@ -1,8 +1,6 @@
 const $ = id => document.getElementById(id);
 const { xy, dist, turn, side, compass, nearest, far, choose, snap, RULES } = Core;
 const TOUCH = { left: [180], right: [180, 160, 180], ahead: [90, 110, 90, 110, 90], here: [900], home: [350, 500, 350] };
-const BOX = '39.4685,-0.3900,39.4840,-0.3700';          // El Carmen and the streets leading to it
-const STORE = 'xplorer-data', STREETS = 'data/streets-2.json', OLD = 'xplorer-streets-1';
 let places = [], segs = [], met = new Set(), hours = 2, W = null, whole = false, wide = false, lock = null, watch = null, sim = null;
 
 const touch = k => navigator.vibrate?.(TOUCH[k]);
@@ -10,7 +8,7 @@ const show = id => ['home', 'walk', 'sum'].forEach(s => $(s).hidden = s !== id);
 const say = (t, d = '', rate = false) => { $('t').textContent = t; $('d').textContent = d; $('d').hidden = !d; $('rate').hidden = !rate; $('point').hidden = true; draw(); };
 const idle = () => { say('Just walk'); $('point').hidden = false; };
 
-// ---- streets: fetched once for the whole neighbourhood, then kept on the phone
+// ---- streets: shipped with the app
 function cut(ways) {
   const out = [];
   for (const w of ways) for (let i = 1; i < w.length; i++) {
@@ -23,25 +21,12 @@ function cut(ways) {
   return out;
 }
 async function loadStreets() {
-  let box = null, old = null;
-  try { box = await caches.open(STORE); const s = await (await box.match(STREETS))?.json(); if (s?.length) { segs = cut(s); return ready(); } } catch {}
-  try { old = JSON.parse(localStorage.getItem(OLD)); if (old?.length) segs = cut(old); } catch {}
-  $('state').textContent = 'Fetching the streets…';
-  const q = `[out:json][timeout:25];way[highway~"^(pedestrian|footway|living_street|residential|service|steps|path|unclassified|tertiary|secondary|primary)$"][footway!~"sidewalk|crossing"](${BOX});out geom;`;
-  for (const host of ['https://overpass-api.de', 'https://overpass.private.coffee']) {
-    try {
-      const r = await fetch(host + '/api/interpreter', { method: 'POST', body: new URLSearchParams({ data: q }), signal: AbortSignal.timeout(30000) });
-      if (!r.ok) continue;
-      const ways = (await r.json()).elements.filter(e => e.geometry).map(e => e.geometry.map(g => [+g.lat.toFixed(5), +g.lon.toFixed(5)]));
-      if (!ways.length) continue;
-      try { await box.put(STREETS, new Response(JSON.stringify(ways), { headers: { 'Content-Type': 'application/json' } })); localStorage.removeItem(OLD); } catch {}
-      segs = cut(ways); return ready();
-    } catch {}
-  }
-  if (old?.length) return ready();
-  $('state').textContent = 'The streets could not load. You can still walk; only your own line will be drawn. Reopen the page to try again.';
+  try {
+    segs = cut(await (await fetch('data/streets.json')).json());
+    try { localStorage.removeItem('xplorer-streets-1'); } catch {}
+    $('state').textContent = 'Ready. This works offline too.';
+  } catch { $('state').textContent = 'The streets could not load. Reopen the app while online.'; }
 }
-const ready = () => { $('state').textContent = 'Streets saved. Ready to walk offline.'; };
 
 // ---- drawing: black on white, nothing else
 function paint(cv, all, fit) {
@@ -59,7 +44,8 @@ function paint(cv, all, fit) {
   } else { [cx, cy] = tr.at(-1); s = Math.min(r.width, r.height) / 240; }
   const P = p => [r.width / 2 + (p[0] - cx) * s, r.height / 2 - (p[1] - cy) * s];
   c.lineWidth = 1.2; c.beginPath();
-  segs.forEach((g, i) => { if (all || met.has(i)) { c.moveTo(...P(g[0])); c.lineTo(...P(g[1])); } });
+  const rx = r.width / 2 / s + 15, ry = r.height / 2 / s + 15;            // skip what is off the screen
+  segs.forEach((g, i) => { if ((all || met.has(i)) && Math.abs(g[0][0] - cx) < rx && Math.abs(g[0][1] - cy) < ry) { c.moveTo(...P(g[0])); c.lineTo(...P(g[1])); } });
   c.stroke();
   c.lineWidth = 6; c.beginPath(); tr.forEach((p, i) => i ? c.lineTo(...P(p)) : c.moveTo(...P(p))); c.stroke();
   const [hx, hy] = P(W.home);
@@ -101,7 +87,7 @@ function check(pt, ms) {
   W.now = ms;
   const [a, b] = W.way, moving = dist(a, b) > 5;
   if (W.active) {
-    if (dist(pt, W.active.xy) <= RULES.arrive) {
+    if (dist(pt, W.active.xy) <= (W.active.r ?? RULES.arrive)) {
       const p = W.active; W.active = null; W.found.push(p); W.log.push({ t: ms, e: 'found', id: p.id });
       touch('here'); W.rating = p.id; return say(p.name, p.text, true);
     }
@@ -115,28 +101,26 @@ function check(pt, ms) {
       return;
     }
   }
-  if (W.guide && lead(pt, a, b, moving, ms)) return;
-  if (!moving || !W.guide && ms - W.last < RULES.gap) return;
-  const c = choose(places, W.seen, a, b, ms);
-  if (!c) return;
+  // While being led, anything worth a touch on the way wins over the place ahead.
+  const c = moving && (W.guide || ms - W.last >= RULES.gap) ? choose(places, W.seen, a, b, ms) : null;
+  if (!c) return W.guide && lead(pt, a, b, moving, ms);
   W.guide = false; W.target = null; W.last = ms; W.active = c.p; W.seen.add(c.p.id); W.rating = null;
   W.log.push({ t: ms, e: 'touch', id: c.p.id, side: c.side, m: Math.round(c.m) });
   touch(c.side); say(c.side === 'ahead' ? 'Something ahead' : `Something on your ${c.side}`, 'Follow it, or walk on.');
 }
 // Lead towards the nearest place that makes sense now. Straight line, not a route: the streets are yours to choose.
-// Returns false once something is close enough for an ordinary touch.
 function lead(pt, a, b, moving, ms) {
-  const T = W.target && Core.timely(W.target, ms) ? W.target : W.target = nearest(places, W.seen, pt, ms);
-  if (!T) { W.guide = false; say(places.length ? 'Nothing to point to now' : 'No places loaded', places.length ? 'Just walk. Something may open later.' : 'Reopen the app while online.'); return true; }
+  // Keep one direction, unless the walk has clearly gone towards something else.
+  const N = nearest(places, W.seen, pt, ms), keep = W.target && Core.timely(W.target, ms) && dist(pt, N.xy) > dist(pt, W.target.xy) * 0.6;
+  const T = keep ? W.target : W.target = N;
+  if (!T) { W.guide = false; say(places.length ? 'Nothing to point to now' : 'No places loaded', places.length ? 'Just walk. Something may open later.' : 'Reopen the app while online.'); return; }
   const m = dist(pt, T.xy);
-  if (m <= RULES.arrive) { W.guide = false; W.target = null; W.active = T; W.seen.add(T.id); W.last = ms; check(pt, ms); return true; }
-  if (m <= RULES.notice && moving && side(a, b, T.xy) !== 'behind') return false;
+  if (m <= (T.r ?? RULES.arrive)) { W.guide = false; W.target = null; W.active = T; W.seen.add(T.id); W.last = ms; return check(pt, ms); }
   const title = W.found.length ? 'Something for you' : 'Your first discovery';
-  if (!moving) { say(title, `About ${far(m)} to the ${compass(pt, T.xy)}. Start walking.`); return true; }
+  if (!moving) { say(title, `About ${far(m)} to the ${compass(pt, T.xy)}. Start walking.`); return; }
   const d = turn(a, b, T.xy), s = Math.abs(d) < 50 ? 'ahead' : d < 0 ? 'left' : 'right';
   say(title, `About ${far(m)}, ${Math.abs(d) > 135 ? 'behind you' : s === 'ahead' ? 'ahead' : 'to your ' + s}.`);
   if (W.led === -Infinity || s !== 'ahead' && ms - W.led > 75e3) { W.led = ms; touch(s); W.log.push({ t: ms, e: 'lead', id: T.id, side: s, m: Math.round(m) }); }
-  return true;
 }
 $('point').onclick = () => { if (!W?.home) return; W.guide = true; W.target = null; W.led = -Infinity; check(W.trail.at(-1), W.now); };
 const awake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch {} };

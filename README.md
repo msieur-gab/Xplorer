@@ -6,7 +6,7 @@ You start anywhere. The phone leads you to a first discovery, in a straight line
 
 The map is black on white and starts empty. Streets appear as you walk them, so the map shows what you discovered instead of giving it away. Hold it to see every street; double-tap to see the whole walk.
 
-This first version covers El Carmen, Valencia. It is a test on a phone, before the touches move to the wrist and the map to an e-ink screen.
+This first version covers four parts of Valencia: El Carmen, the old town around Plaça de la Reina and Plaça de la Mare de Déu, Russafa and El Cabanyal. You don't choose one: it leads you to whatever is nearest. It is a test on a phone, before the touches move to the wrist and the map to an e-ink screen.
 
 ## Run it
 
@@ -17,7 +17,7 @@ Any static host over HTTPS works, such as GitHub Pages. Location and vibration n
 
 ## What to change
 
-- `data/places.json`: the places. One sentence each, when they make sense (`when`) and when they are open (`hours`, Sunday first; 25.5 is 1:30 the next morning; `special` for holidays).
+- `data/places.json`: the places. One sentence each, when they make sense (`when`) and when they are open (`hours`, Sunday first; 25.5 is 1:30 the next morning; `special` for holidays; `r` when a place is large and counts as reached from further away).
 - `RULES` in `js/core.js`: how close, how often, and how poor the GPS may be before it stays silent.
 
 ## Sharing an address with other apps
@@ -26,10 +26,10 @@ Every GitHub Pages site of one account shares the same browser storage. This app
 
 ## The map
 
-Streets come from OpenStreetMap as plain coordinates. The drawing is the app's own: a few lines of canvas code, with no map library and no map tiles.
+Streets come from OpenStreetMap as plain coordinates, in `data/streets.json`. The **Refresh streets** action downloads them again; areas are listed in `tools/fetch-osm.mjs`. The drawing is the app's own: a few lines of canvas code, with no map library and no map tiles.
 
 ## Privacy
 
-Your position and track stay on the phone. The first time it opens, the app asks OpenStreetMap's Overpass service for the streets of the whole area, then keeps them.
+Your position and track stay on the phone. Nothing is sent anywhere: streets and places are part of the app.
 
-Streets © OpenStreetMap contributors, ODbL. Place positions are approximate; opening hours were checked on 27 December 2026.
+Streets © OpenStreetMap contributors, ODbL. Most places are positioned from OpenStreetMap, a few are approximate; opening hours were checked on 27 December 2026.
