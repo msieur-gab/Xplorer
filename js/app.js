@@ -6,7 +6,11 @@ let places = [], segs = [], met = new Set(), hours = 2, W = null, whole = false,
 
 const touch = k => navigator.vibrate?.(TOUCH[k]);
 const show = id => ['home', 'walk', 'sum'].forEach(s => $(s).hidden = s !== id);
-const say = (t, d = '', rate = false) => { $('t').textContent = t; $('d').textContent = d; $('d').hidden = !d; $('rate').hidden = !rate; $('point').hidden = $('stay').hidden = true; draw(); };
+// The card is settled completely before the map is drawn, because its height decides the height of the map.
+const say = (t, d = '', rate = false, offer = '') => {
+  $('t').textContent = t; $('d').textContent = d; $('d').hidden = !d; $('rate').hidden = !rate;
+  $('point').hidden = !offer; if (offer) $('point').textContent = offer; $('stay').hidden = true; draw();
+};
 
 // ---- streets: shipped with the app
 function cut(ways) {
@@ -155,11 +159,11 @@ function idle() {
   const pt = W.trail.at(-1), all = places.filter(p => !W.found.some(f => f.id === p.id) && Core.timely(p, W.now)).map(p => ({ p, m: dist(pt, p.xy) })).sort((x, y) => x.m - y.m);
   W.near = all.filter(o => o.m <= RULES.sense).slice(0, 3).map(o => o.p); W.rating = null;
   const n = all[0]; W.offer = W.late ? 'home' : W.active ?? n?.p ?? null;
-  if (W.late) say('Time to drift back', `Your start is ${far(dist(pt, W.home))} to the ${compass(pt, W.home)}.`);
-  else if (W.active) say(W.side === 'ahead' ? 'Something ahead' : `Something on your ${W.side}`, `${far(dist(pt, W.active.xy))}. Walk towards it, or walk on.`);
-  else if (W.near.length) say(`Something, ${far(n.m)}`, W.near.length > 1 ? `${W.near.length} discoveries around you.` : 'One discovery around you.');
-  else say('Just walk', n ? `Nearest discovery: ${far(n.m)} to the ${compass(pt, n.p.xy)}.` : places.length ? 'Nothing is open around here now.' : 'The places did not load. Reopen the app while online.');
-  $('point').hidden = !W.offer; $('point').textContent = W.late ? 'Take me back' : 'Take me there';
+  const offer = !W.offer ? '' : W.late ? 'Take me back' : 'Take me there';
+  if (W.late) say('Time to drift back', `Your start is ${far(dist(pt, W.home))} to the ${compass(pt, W.home)}.`, false, offer);
+  else if (W.active) say(W.side === 'ahead' ? 'Something ahead' : `Something on your ${W.side}`, `${far(dist(pt, W.active.xy))}. Walk towards it, or walk on.`, false, offer);
+  else if (W.near.length) say(`Something, ${far(n.m)}`, W.near.length > 1 ? `${W.near.length} discoveries around you.` : 'One discovery around you.', false, offer);
+  else say('Just walk', n ? `Nearest discovery: ${far(n.m)} to the ${compass(pt, n.p.xy)}.` : places.length ? 'Nothing is open around here now.' : 'The places did not load. Reopen the app while online.', false, offer);
 }
 function arrive(p, ms) {
   drop(); W.active = null; W.near = null; W.last = Math.max(W.last, ms - RULES.gap / 2); W.seen.add(p.id); W.found.push({ ...p, t: ms }); W.log.push({ t: ms, e: 'found', id: p.id });
@@ -415,6 +419,7 @@ function tint(dark) {
 }
 $('dark').onclick = () => { const d = !document.documentElement.hasAttribute('data-dark'); write('xplorer-dark', d || null); tint(d); };
 tint(!!read('xplorer-dark'));
+new ResizeObserver(() => draw()).observe($('sight'));                 // whatever changes its size, the map is redrawn, never stretched
 addEventListener('resize', () => { draw(); open && look(open.pick); });
 
 fetch('data/places.json').then(r => r.json()).then(l => { places = l.map(p => ({ ...p, xy: xy(...p.at) })); }).catch(() => { $('state').textContent = 'The places could not load. Reopen the page.'; });
