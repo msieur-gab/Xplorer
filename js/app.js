@@ -55,7 +55,7 @@ async function load() {
 
 // ---- drawing: black on white, and the greys between them
 // The streets you walked by are in ink, fading out between 40 and 180 m from your path, over the whole city drawn pale.
-// While you walk, the map also fades towards its edges. Hold the map to see every street in ink.
+// While you walk, the map also fades towards its edges. Being led somewhere, or holding the map, shows every street in ink.
 const LOOK = { near: 40, far: 180, pale: 0.12, edge: [0.45, 1], weight: [3.2, 1.7, 0.8] };
 const ease = (d, from, to) => d <= from ? 1 : d >= to ? 0 : (t => 1 - t * t * (3 - 2 * t))((d - from) / (to - from));
 const rgb = h => h.length === 4 ? [1, 2, 3].map(i => parseInt(h[i] + h[i], 16)) : [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -83,12 +83,13 @@ function paint(cv, all, fit, W, known, pick) {
   const P = p => { const x = (p[0] - cx) * s, y = (p[1] - cy) * s; return [r.width / 2 + x * cos - y * sin, r.height / 2 - x * sin - y * cos]; };
   const led = !fit && W.lead;
   // How much ink each step of street gets, in a few shades. Neighbouring steps of one street in one shade make one line.
-  const reach = Math.hypot(r.width, r.height) / 2 / s + 15, edge = !fit && !all, SHADES = 12;            // skip what is off the screen
+  const plain = all || led;                                              // being led, or holding the map: every street in ink, nothing fades
+  const reach = Math.hypot(r.width, r.height) / 2 / s + 15, edge = !fit && !plain, SHADES = 12;            // skip what is off the screen
   const I = rgb(INK), Q = rgb(PAPER), grey = n => `rgb(${I.map((v, j) => Math.round(Q[j] + (v - Q[j]) * n / SHADES)).join(',')})`;
   const lines = new Map(); let last = -2, run = null;
   segs.forEach((g, i) => {
     if (Math.abs(g[0][0] - cx) > reach || Math.abs(g[0][1] - cy) > reach) return;
-    let a = all ? 1 : Math.max(ease(known[i] ?? Infinity, LOOK.near, LOOK.far), LOOK.pale);
+    let a = plain ? 1 : Math.max(ease(known[i] ?? Infinity, LOOK.near, LOOK.far), LOOK.pale);
     if (edge) { const [x, y] = P(g[0]); a *= ease(Math.hypot(x / r.width * 2 - 1, y / r.height * 2 - 1), ...LOOK.edge); }
     const n = Math.round(a * SHADES); if (!n) return;
     const key = n * 3 + g.kind;
@@ -307,6 +308,8 @@ function guide(goal, title, pt, moving, ms) {
   if (!W.route || at.off > 28) {
     if (ms - W.tried > 6000) {
       W.tried = ms; net ??= Route.graph(segs); W.route = Route.find(net, pt, goal); W.along = 0; W.told = null; W.lined = false;
+      // Much longer than the crow flies: the streets in between are not in the app. Point the way, give no turns.
+      if (W.route && W.route.length > 1.5 * dist(pt, goal) + 100) W.route = null;
       at = W.route && Route.progress(W.route, pt, 0);
     }
   }
