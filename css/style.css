@@ -22,7 +22,9 @@ p{margin:0 0 16px;max-width:34em}
 #sum canvas{width:100%;height:46vh;display:block;margin-bottom:12px}
 ul{list-style:none;padding:0;margin:0 0 20px}li{border-top:1px solid #000}
 #ver{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #000;padding-top:14px}
-#needle{display:inline-block;width:1em;text-align:center}
+#needle{font-size:180px;line-height:1;width:1.2em;margin:24px auto;text-align:center}
+#north{z-index:7}#north .main{width:100%}#state{min-height:3em;margin:0}#v{min-height:3em;display:flex;align-items:center}#check{flex:none}
+#sum .print{max-width:100%}
 #bar button{padding:0 8px}
 #rate button{flex:1 1 40%}
 #card{max-height:58vh;overflow:auto;touch-action:pan-y}

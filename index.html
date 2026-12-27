@@ -21,7 +21,7 @@
 <p class="small" id="state" aria-live="polite"></p>
 <div id="past" hidden><h2>Your walks</h2><ul id="walks"></ul></div>
 <button class="plain small" id="demo">Watch a simulated walk</button>
-<p class="small" id="compass">Compass: waiting for a signal.</p>
+<button class="plain small" id="try">Check the compass</button>
 <p class="small">On the map: tap to see the neighbourhood, pinch to zoom, drag to look around, hold for every street.</p>
 <p class="small">Your walks and pictures stay on this phone. Streets © OpenStreetMap contributors.</p>
 <div id="ver" class="small"><span id="v"></span><button id="check">Check for updates</button></div>
@@ -32,13 +32,14 @@
 <div id="bar"><button id="pk">Pocket</button><button id="pause">Pause</button><button id="end">End</button></div>
 </section>
 <section id="pocket" hidden><p class="small">Hold to wake</p></section>
+<section id="north" hidden><h1>Compass</h1><div id="needle" aria-hidden="true">↑</div><p id="compass" aria-live="off">Waiting for a signal…</p><p class="small">Hold the phone flat and turn around. The arrow should keep pointing north. If it drifts, move the phone in a figure of eight.</p><button class="main" id="ok">Done</button></section>
 <section id="paper" hidden><div id="fresh"></div><p class="small">Printed. Tap to go on.</p></section>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
 <section id="sum" hidden>
 <h1>Your walk</h1><canvas id="smap"></canvas><p id="stats"></p><ul id="list"></ul>
 <div class="row"><button id="save">Save the log</button><button id="del" hidden>Delete this walk</button><button id="again" class="main">Done</button></div>
 </section>
-<script src="js/version.js"></script>
+<script src="js/release.js"></script>
 <script src="js/core.js"></script>
 <script src="js/route.js"></script>
 <script src="js/print.js"></script>

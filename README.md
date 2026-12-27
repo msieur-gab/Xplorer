@@ -24,7 +24,7 @@ Any static host over HTTPS works, such as GitHub Pages. Location and vibration n
 
 ## Sharing an address with other apps
 
-Every GitHub Pages site of one account shares the same browser storage. This app keeps to its own folder, and all its saved data is named `xplorer-…`. With each release, raise the number in `js/version.js`: the new files are saved together and replace the old ones at the next opening, never during a walk.
+Every GitHub Pages site of one account shares the same browser storage. This app keeps to its own folder, and all its saved data is named `xplorer-…`. With each release, raise the number in `js/release.js`: the new files are saved together in the background and used at the next opening. The page never reloads by itself.
 
 ## The map
 
