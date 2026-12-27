@@ -1,36 +1,60 @@
-// Pictures as a thermal printer would make them: 384 dots wide, black or nothing.
+// Pictures as a good thermal printer would make them: black or nothing, one dot for every pixel of your screen.
+// The photo itself is kept behind the print, in colour. Both stay on this phone.
 const Print = (() => {
-  const WIDE = 384, STORE = 'xplorer-prints';
+  const STORE = 'xplorer-prints', PHOTO = 2048, behind = key => key.replace('print/', 'photo/');
+  // A soft copy, to find out what stands out from its surroundings.
+  function blur(g, w, h, r) {
+    let a = g; const pass = (src, n, m, at) => { const o = new Float32Array(src.length); for (let j = 0; j < m; j++) { let s = 0; for (let i = -r; i <= r; i++) s += src[at(Math.max(0, Math.min(n - 1, i)), j)]; for (let i = 0; i < n; i++) { o[at(i, j)] = s / (2 * r + 1); s += src[at(Math.min(n - 1, i + r + 1), j)] - src[at(Math.max(0, i - r), j)]; } } return o; };
+    for (let k = 0; k < 2; k++) a = pass(pass(a, w, h, (i, j) => j * w + i), h, w, (i, j) => i * w + j);
+    return a;
+  }
   // Atkinson dithering keeps whites clean and blacks deep, like heat on paper. `g` holds greys, 0 to 255.
   function dots(g, w, h) {
     const seen = new Uint32Array(256); for (const v of g) seen[Math.max(0, Math.min(255, v | 0))]++;
     let lo = 0, hi = 255, n = 0; while (lo < 254 && (n += seen[lo]) < g.length * 0.02) lo++;
     n = 0; while (hi > lo + 1 && (n += seen[hi]) < g.length * 0.02) hi--;
-    const f = Float32Array.from(g, v => 255 * Math.pow(Math.max(0, Math.min(1, (v - lo) / (hi - lo))), 0.85)), out = new Uint8Array(w * h);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = y * w + x, on = f[i] < 128, e = (f[i] - (on ? 0 : 255)) / 8; out[i] = on ? 1 : 0;
-      for (const [a, b] of [[1, 0], [2, 0], [-1, 1], [0, 1], [1, 1], [0, 2]]) if (x + a >= 0 && x + a < w && y + b < h) f[i + b * w + a] += e;
+    let f = Float32Array.from(g, v => 255 * Math.pow(Math.max(0, Math.min(1, (v - lo) / (hi - lo))), 0.85));
+    if (w >= 300) {                                                      // lift shapes out of shadow first, then sharpen edges and lettering
+      const far = blur(f, w, h, Math.round(w / 40)); for (let i = 0; i < f.length; i++) f[i] += 0.5 * (f[i] - far[i]);
+      const near = blur(f, w, h, 1); for (let i = 0; i < f.length; i++) f[i] = Math.max(0, Math.min(255, f[i] + f[i] - near[i]));
+    }
+    const out = new Uint8Array(w * h);
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      const on = f[i] < 128, e = (f[i] - (on ? 0 : 255)) / 8, r = x + 1 < w, d = y + 1 < h; out[i] = on ? 1 : 0;
+      if (r) f[i + 1] += e; if (x + 2 < w) f[i + 2] += e;
+      if (d) { if (x) f[i + w - 1] += e; f[i + w] += e; if (r) f[i + w + 1] += e; }
+      if (y + 2 < h) f[i + 2 * w] += e;
     }
     return out;
   }
+  const sheet = (im, w, h) => {
+    const cv = document.createElement('canvas'), k = Math.max(w / im.width, h / im.height); cv.width = w; cv.height = h;
+    const c = cv.getContext('2d', { willReadFrequently: true }); c.imageSmoothingQuality = 'high';
+    c.drawImage(im, (w - im.width * k) / 2, (h - im.height * k) / 2, im.width * k, im.height * k); return [cv, c];
+  };
+  const blob = (cv, ...as) => new Promise(r => cv.toBlob(r, ...as));
   async function make(file) {
-    const im = await createImageBitmap(file), h = Math.round(WIDE * Math.min(1.34, im.height / im.width)), k = Math.max(WIDE / im.width, h / im.height);
-    const cv = document.createElement('canvas'); cv.width = WIDE; cv.height = h;
-    const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high';
-    c.drawImage(im, (WIDE - im.width * k) / 2, (h - im.height * k) / 2, im.width * k, im.height * k); im.close();
-    const d = c.getImageData(0, 0, WIDE, h), g = new Float32Array(WIDE * h);
+    const im = await createImageBitmap(file), w = Math.max(384, Math.min(1200, Math.floor(Math.min(innerWidth - 48, 384) * (devicePixelRatio || 1)))), h = Math.round(w * Math.min(1.34, im.height / im.width));
+    const [cv, c] = sheet(im, w, h), d = c.getImageData(0, 0, w, h), g = new Float32Array(w * h);
     for (let i = 0; i < g.length; i++) g[i] = d.data[i * 4] * 0.3 + d.data[i * 4 + 1] * 0.59 + d.data[i * 4 + 2] * 0.11;
-    dots(g, WIDE, h).forEach((v, i) => { d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v ? 0 : 255; d.data[i * 4 + 3] = 255; });
+    dots(g, w, h).forEach((v, i) => { d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v ? 0 : 255; d.data[i * 4 + 3] = 255; });
     c.putImageData(d, 0, 0);
-    const key = 'print/' + Date.now(), blob = await new Promise(r => cv.toBlob(r, 'image/png'));
-    await (await caches.open(STORE)).put(key, new Response(blob));
-    return key;                                                          // only the print is kept, never the photo
+    const key = 'print/' + Date.now(), box = await caches.open(STORE); await box.put(key, new Response(await blob(cv, 'image/png')));
+    try {                                                                // no room for the photo? The print is still yours
+      const k = Math.min(1, PHOTO / Math.max(im.width, im.height)), [ph] = sheet(im, Math.round(im.width * k), Math.round(im.height * k));
+      await box.put(behind(key), new Response(await blob(ph, 'image/jpeg', 0.88))); navigator.storage?.persist?.();
+    } catch {}
+    im.close(); return key;
   }
+  const read = async key => { const r = await (await caches.open(STORE)).match(key); return r ? URL.createObjectURL(await r.blob()) : null; };
+  // One dot is always a whole number of screen pixels: anything else blurs the print into stripes.
   async function image(key) {
-    const r = await (await caches.open(STORE)).match(key); if (!r) return null;
-    const i = new Image(); i.className = 'print'; i.alt = 'Your picture, printed in black dots'; i.src = URL.createObjectURL(await r.blob()); return i;
+    const src = await read(key); if (!src) return null;
+    const i = new Image(); i.className = 'print'; i.alt = 'Your picture, printed in black dots'; i.src = src; await i.decode().catch(() => {});
+    const k = devicePixelRatio || 1; i.style.width = `${i.naturalWidth * Math.max(1, Math.floor(Math.min(innerWidth - 48, 384) * k / i.naturalWidth)) / k}px`; return i;
   }
-  const drop = async key => (await caches.open(STORE)).delete(key);
-  return { dots, make, image, drop };
+  const photo = key => read(behind(key));
+  const drop = async key => { const box = await caches.open(STORE); await box.delete(behind(key)); return box.delete(key); };
+  return { dots, make, image, photo, drop };
 })();
 if (typeof module !== 'undefined') module.exports = Print;

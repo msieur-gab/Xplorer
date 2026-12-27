@@ -318,9 +318,17 @@ $('cam').onchange = async () => {
     if (!W) return Print.drop(key); s.done = Date.now(); let p = shown(s.at); const made = !p;
     if (!p) { p = { id: 'own-' + Date.now(), own: true, name: 'A find of your own', text: '', xy: s.at ?? W.trail.at(-1), gps: s.gps ?? W.gps, unsure: !s.at || undefined, share: false, t: Date.now() }; W.found.push(p); s.p = p; }
     (p.prints ??= []).push(key); fresh = { p, key, made }; calm($('bin')); keep(true); draw();
-    const i = await Print.image(key); $('fresh').replaceChildren(i); $('about').replaceChildren(...p.own ? [form(p, () => keep(true), s)] : []); $('paper').hidden = false; $('paper').scrollTop = 0;
+    const i = await Print.image(key); $('fresh').replaceChildren(i, ...await behind(i, key)); $('about').replaceChildren(...p.own ? [form(p, () => keep(true), s)] : []); $('paper').hidden = false; $('paper').scrollTop = 0;
   } catch { $('d').hidden = false; $('d').textContent = 'That picture could not be printed. Try another one.'; }
 };
+// Tap a print to see the photo behind it, tap again for the print. The photo can also go to the phone's own pictures.
+async function behind(i, key) {
+  const src = await Print.photo(key); if (!src) return [];
+  const s = document.createElement('button'), a = document.createElement('a'), print = i.src, w = i.style.width; s.className = 'plain small'; s.textContent = 'See the photo';
+  a.className = 'small save'; a.textContent = 'Save the photo'; a.href = src; a.download = `xplorer-${key.split('/')[1]}.jpg`;
+  s.onclick = i.onclick = () => { const on = i.src === print; i.src = on ? src : print; i.style.width = on ? '100%' : w; i.style.imageRendering = on ? 'auto' : ''; s.textContent = on ? 'See the print' : 'See the photo'; };
+  const row = document.createElement('div'); row.className = 'photo'; row.append(s, a); return [row];
+}
 // Removing asks for a second tap, so nothing is lost by accident.
 let fresh = null;
 const calm = b => { clearTimeout(b.wait); b.sure = false; b.textContent = b.dataset.say; };
@@ -457,7 +465,7 @@ async function look(p) {
     d.append(form(p, () => { $('list').children[w.found.indexOf(p)].firstChild.textContent = p.name; store(w); }));
   }
   for (const k of p.prints ?? []) { const i = await Print.image(k); if (!i) continue;
-    const b = document.createElement('button'); b.className = 'plain small'; d.append(i, twice(b, 'Remove this picture', () => { unprint(p, k); store(w); i.remove(); b.remove(); }));
+    const b = document.createElement('button'); b.className = 'plain small'; const more = await behind(i, k); d.append(i, ...more, twice(b, 'Remove this picture', () => { unprint(p, k); store(w); i.remove(); more.forEach(x => x.remove()); b.remove(); }));
     if (!p.own && !p.id.startsWith('own-')) {
       const o = document.createElement('button'); o.className = 'plain small'; o.textContent = 'Taken somewhere else'; d.append(o);
       o.onclick = () => {

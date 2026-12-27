@@ -54,3 +54,4 @@ li{padding:4px 0}
 #dark i::after{content:'';box-sizing:border-box;display:block;width:18px;height:18px;border-radius:50%;border:2px solid var(--ink)}
 #dark[aria-checked=true] i::after{background:var(--ink);margin-left:22px}
 .areas button{flex:1 1 auto;min-height:48px;padding:0 12px}#where{min-height:3em}#stay .areas{margin:0}#stay p{margin:12px 0 8px}
+.photo{display:flex;align-items:center;justify-content:center;gap:16px;margin:-8px 0 8px}.save{color:inherit;display:inline-flex;align-items:center;min-height:52px;padding:0 8px}#list .photo{justify-content:flex-start}#fresh{padding-bottom:4px}#fresh .print{margin-left:auto;margin-right:auto}
