@@ -21,4 +21,11 @@ assert.equal(C.far(1234), '1.2 km'); assert.equal(C.far(430), '450 m'); assert.e
 assert.ok(C.nearest(P, new Set(), C.xy(39.4700, -.3760), at('2026-12-27T12:50')));
 const fs = require('fs'), files = fs.readFileSync(__dirname + '/../sw.js', 'utf8').match(/FILES = \[(.*?)\]/)[1].match(/'[^']+'/g).map(f => f.slice(1, -1));
 files.forEach(f => assert.ok(fs.existsSync(__dirname + '/../' + f), f));
+global.Core = C; const R = require('../js/route.js');
+assert.equal(Math.round(R.diff(350, 10)), 20); assert.equal(Math.round(R.diff(10, 350)), -20); assert.equal(Math.round(R.deg([0, 0], [10, 0])), 90);
+const L = R.measure([[0, 0], [0, 50], [50, 50], [50, 100]]); assert.deepEqual(L.turns.map(t => [Math.round(t.s), t.d > 0 ? 'right' : 'left']), [[50, 'right'], [100, 'left']]);
+const segs = []; for (const w of require('../data/streets.json')) for (let i = 1; i < w.length; i++) segs.push([C.xy(...w[i - 1]), C.xy(...w[i])]);
+const G = R.graph(segs), starts = { reina: [39.4745, -.3752], serrans: [39.4790, -.3760], russafa: [39.4615, -.3730], cabanyal: [39.4700, -.3310] };
+for (const [n, s] of Object.entries(starts)) { const a = C.xy(...s), q = C.nearest(P, new Set(), a, at('2026-12-28T11:00')), w = R.find(G, a, q.xy); assert.ok(w, n); const d = C.dist(a, q.xy); assert.ok(w.length < d * 2.2 + 60, n); console.log(n, '->', q.name, Math.round(d), 'm straight,', Math.round(w.length), 'm walking,', w.turns.length, 'turns'); }
+for (const p of P) { const near = P.filter(q => q !== p).map(q => R.find(G, q.xy, p.xy)).filter(Boolean); assert.ok(near.length, p.id + ' cannot be reached'); }
 console.log('all good');

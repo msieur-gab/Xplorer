@@ -2,7 +2,7 @@
 
 A way to discover a city without looking at a screen.
 
-You start anywhere. The phone leads you to a first discovery, in a straight line rather than a route, so the streets are yours to choose. Then you put it away and wander. When something nearby is worth a look, you feel it: one touch for left, two for right, three for ahead, one long when you are there. If it stays silent, just walk.
+You start anywhere. The phone guides your steps to a first discovery, street by street: hold it flat, and what is ahead of you is at the top of the map. Then you put it away and wander. When something nearby is worth a look, you feel it: one touch for left, two for right, three for ahead, one long when you are there, two long to turn back. If it stays silent, just walk.
 
 The map is black on white and starts empty. Streets appear as you walk them, so the map shows what you discovered instead of giving it away. Hold it to see every street; double-tap to see the whole walk.
 

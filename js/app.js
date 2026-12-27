@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
-const { xy, dist, turn, side, compass, nearest, far, choose, snap, RULES } = Core;
-const TOUCH = { left: [180], right: [180, 160, 180], ahead: [90, 110, 90, 110, 90], here: [900], home: [350, 500, 350] };
+const { xy, dist, side, compass, nearest, far, choose, snap, RULES } = Core;
+const TOUCH = { left: [180], right: [180, 160, 180], ahead: [90, 110, 90, 110, 90], here: [900], back: [350, 250, 350] };
 let places = [], segs = [], met = new Set(), hours = 2, W = null, whole = false, wide = false, lock = null, watch = null, sim = null;
 
 const touch = k => navigator.vibrate?.(TOUCH[k]);
@@ -37,36 +37,69 @@ function paint(cv, all, fit) {
   c.fillStyle = '#fff'; c.fillRect(0, 0, r.width, r.height);
   c.strokeStyle = c.fillStyle = '#000'; c.lineCap = c.lineJoin = 'round';
   const tr = W.trail; if (!tr.length) return;
-  let cx, cy, s;
+  let cx, cy, s, q = 0;
   if (fit) {
     const X = tr.map(p => p[0]), Y = tr.map(p => p[1]), a = Math.min(...X), b = Math.max(...X), d = Math.min(...Y), e = Math.max(...Y);
     cx = (a + b) / 2; cy = (d + e) / 2; s = Math.min((r.width - 60) / Math.max(b - a, 80), (r.height - 60) / Math.max(e - d, 80));
-  } else { [cx, cy] = tr.at(-1); s = Math.min(r.width, r.height) / 240; }
-  const P = p => [r.width / 2 + (p[0] - cx) * s, r.height / 2 - (p[1] - cy) * s];
+  } else { [cx, cy] = tr.at(-1); s = Math.min(r.width, r.height) / 240; q = W.rot * Math.PI / 180; }
+  const cos = Math.cos(q), sin = Math.sin(q);
+  const P = p => { const x = (p[0] - cx) * s, y = (p[1] - cy) * s; return [r.width / 2 + x * cos - y * sin, r.height / 2 - x * sin - y * cos]; };
   c.lineWidth = 1.2; c.beginPath();
-  const rx = r.width / 2 / s + 15, ry = r.height / 2 / s + 15;            // skip what is off the screen
-  segs.forEach((g, i) => { if ((all || met.has(i)) && Math.abs(g[0][0] - cx) < rx && Math.abs(g[0][1] - cy) < ry) { c.moveTo(...P(g[0])); c.lineTo(...P(g[1])); } });
+  const reach = Math.hypot(r.width, r.height) / 2 / s + 15;            // skip what is off the screen
+  segs.forEach((g, i) => { if ((all || met.has(i)) && Math.abs(g[0][0] - cx) < reach && Math.abs(g[0][1] - cy) < reach) { c.moveTo(...P(g[0])); c.lineTo(...P(g[1])); } });
   c.stroke();
   c.lineWidth = 6; c.beginPath(); tr.forEach((p, i) => i ? c.lineTo(...P(p)) : c.moveTo(...P(p))); c.stroke();
+  if (W.route && cv === $('map')) {                                      // the way ahead, dotted
+    const R = W.route; c.lineWidth = 5; c.setLineDash([0.1, 11]); c.beginPath(); c.moveTo(...P(tr.at(-1)));
+    for (let d = W.along + 4; d < R.length; d += 6) c.lineTo(...P(Route.point(R, d))); c.lineTo(...P(R.path.at(-1))); c.stroke(); c.setLineDash([]);
+  }
   const [hx, hy] = P(W.home);
   c.lineWidth = 3; c.fillStyle = '#fff'; c.fillRect(hx - 8, hy - 8, 16, 16); c.strokeRect(hx - 8, hy - 8, 16, 16);
   c.fillStyle = '#000';
   W.found.forEach(p => { c.beginPath(); c.arc(...P(p.xy), 6, 0, 7); c.fill(); });
+  const face = facing();
+  if (cv === $('map') && face !== null) {                                // where you are facing
+    const [x, y] = P(tr.at(-1)), t = (face - (fit ? 0 : W.rot)) * Math.PI / 180;
+    c.save(); c.translate(x, y); c.rotate(t); c.beginPath(); c.moveTo(0, -30); c.lineTo(11, -12); c.lineTo(-11, -12); c.fill(); c.restore();
+  }
   if (!fit || cv === $('map')) { c.fillStyle = '#fff'; c.lineWidth = 4; c.beginPath(); c.arc(...P(tr.at(-1)), 9, 0, 7); c.fill(); c.stroke(); }
 }
-// A small arrow at the edge of the map, only while being led somewhere.
-function arrow() {
-  const cv = $('map'), r = cv.getBoundingClientRect(), T = W?.guide && W.target;
-  if (!T || wide || !W.trail.length) return;
-  const p = W.trail.at(-1), a = Math.atan2(T.xy[0] - p[0], T.xy[1] - p[1]), R = Math.min(r.width, r.height) / 2 - 24, c = cv.getContext('2d');
-  c.save(); c.translate(r.width / 2, r.height / 2); c.rotate(a); c.fillStyle = '#000';
-  c.beginPath(); c.moveTo(0, -R - 14); c.lineTo(12, -R + 10); c.lineTo(-12, -R + 10); c.fill(); c.restore();
+// Beyond the known streets, an arrow at the edge of the map. While the map is turned, an N shows north.
+function marks() {
+  const cv = $('map'), r = cv.getBoundingClientRect(); if (!W?.trail.length || wide) return;
+  const p = W.trail.at(-1), R = Math.min(r.width, r.height) / 2 - 24, c = cv.getContext('2d');
+  c.fillStyle = '#000';
+  if (W.goal && !W.route) {
+    c.save(); c.translate(r.width / 2, r.height / 2); c.rotate((Route.deg(p, W.goal) - W.rot) * Math.PI / 180);
+    c.beginPath(); c.moveTo(0, -R - 14); c.lineTo(12, -R + 10); c.lineTo(-12, -R + 10); c.fill(); c.restore();
+  }
+  if (W.rot) { const a = -W.rot * Math.PI / 180; c.font = '500 16px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const x = r.width / 2 + Math.sin(a) * R, y = r.height / 2 - Math.cos(a) * R; c.save(); c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, 13, 0, 7); c.fill(); c.restore(); c.fillText('N', x, y); }
 }
-const draw = () => { paint($('map'), whole, wide); arrow(); };
+
+// ---- which way the phone points
+let compassAt = 0, compassDeg = null, drawnAt = 0;
+const facing = () => Date.now() - compassAt < 3000 ? compassDeg : W && dist(...W.way ?? [[0, 0], [0, 0]]) > 5 ? Route.deg(...W.way) : null;
+function point(e) {
+  if (e.alpha === null || !e.absolute && e.type !== 'deviceorientationabsolute') return;
+  const h = (360 - e.alpha) % 360;
+  compassDeg = compassDeg === null ? h : (compassDeg + Route.diff(compassDeg, h) * 0.3 + 360) % 360; compassAt = Date.now();
+  if (!W?.home || !$('pocket').hidden || Date.now() - drawnAt < 200) return;
+  if (!W.sim && Date.now() - W.lastFix > 12e3) W.moving = false;
+  drawnAt = Date.now();
+  if (W.goal && !W.moving) guide(W.goal, W.title, W.trail.at(-1), false, W.now); else turnMap() && draw();
+}
+addEventListener('deviceorientationabsolute', point);
+// While being led, what is ahead of you is at the top. While wandering, north is.
+function turnMap() {
+  const f = facing(), want = W.goal && f !== null ? f : 0;
+  if (Math.abs(Route.diff(W.rot, want)) < (want ? 8 : 0.1)) return Math.abs(Route.diff(W.faced ?? -999, f ?? 0)) > 8 && (W.faced = f, true);
+  W.rot = want; W.faced = f; return true;
+}
+const draw = () => { if (!W) return; turnMap(); paint($('map'), whole, wide); marks(); };
 
 // ---- walking
 function begin(isSim) {
-  W = { t0: 0, home: null, trail: [], found: [], seen: new Set(), last: -Infinity, active: null, homeAt: -Infinity, guide: true, target: null, led: -Infinity, log: [], sim: isSim, way: null };
+  W = { t0: 0, home: null, trail: [], found: [], seen: new Set(), last: -Infinity, active: null, homing: false, guide: true, target: null, rot: 0, goal: null, route: null, along: 0, tried: -Infinity, told: null, lined: false, moving: false, title: '', log: [], sim: isSim, way: null };
   met = new Set(); wide = false; show('walk'); say('Finding you…', 'This works best under open sky.');
 }
 function fix(lat, lon, err, ms) {
@@ -85,7 +118,7 @@ function fix(lat, lon, err, ms) {
 function reveal(pt) { segs.forEach((g, i) => { if (dist(g[0], pt) < 32 || dist(g[1], pt) < 32) met.add(i); }); }
 function check(pt, ms) {
   W.now = ms;
-  const [a, b] = W.way, moving = dist(a, b) > 5;
+  const [a, b] = W.way, moving = W.moving = dist(a, b) > 5 && ms - W.lastFix < 12e3;
   if (W.active) {
     if (dist(pt, W.active.xy) <= (W.active.r ?? RULES.arrive)) {
       const p = W.active; W.active = null; W.found.push(p); W.log.push({ t: ms, e: 'found', id: p.id });
@@ -94,35 +127,68 @@ function check(pt, ms) {
     if (ms - W.last > RULES.letGo) { W.log.push({ t: ms, e: 'let go', id: W.active.id }); W.active = null; idle(); }
     return;
   }
-  if (hours && moving) {                                                // time to drift back
+  if (hours) {                                                // time to drift back
     const need = dist(pt, W.home) * 1.4 / 70 + 5, left = hours * 60 - (ms - W.t0) / 60e3;
-    if (left < need && dist(pt, W.home) > 40) {
-      if (ms - W.homeAt > 3 * 60e3) { W.homeAt = ms; const s = side(a, b, W.home); touch('home'); W.log.push({ t: ms, e: 'home' }); say('Time to drift back', s === 'behind' ? 'Your start is behind you.' : s === 'ahead' ? 'Your start is ahead.' : `Your start is on the ${s}.`); }
-      return;
+    if (W.homing || left < need && dist(pt, W.home) > 40) {
+      if (!W.homing) { W.homing = true; free(); touch('back'); W.log.push({ t: ms, e: 'home' }); }
+      if (dist(pt, W.home) > 25) return guide(W.home, 'Time to drift back', pt, moving, ms);
+      W.homing = false; hours = 0; free(); touch('here'); return say('Back where you began', 'End the walk, or go on.');
     }
   }
-  // While being led, anything worth a touch on the way wins over the place ahead.
-  const c = moving && (W.guide || ms - W.last >= RULES.gap) ? choose(places, W.seen, a, b, ms) : null;
-  if (!c) return W.guide && lead(pt, a, b, moving, ms);
-  W.guide = false; W.target = null; W.last = ms; W.active = c.p; W.seen.add(c.p.id); W.rating = null;
+  if (W.guide) return lead(pt, a, b, moving, ms);
+  const c = moving && ms - W.last >= RULES.gap ? choose(places, W.seen, a, b, ms) : null;
+  if (!c) return;
+  free(); W.last = ms; W.active = c.p; W.seen.add(c.p.id); W.rating = null;
   W.log.push({ t: ms, e: 'touch', id: c.p.id, side: c.side, m: Math.round(c.m) });
   touch(c.side); say(c.side === 'ahead' ? 'Something ahead' : `Something on your ${c.side}`, 'Follow it, or walk on.');
 }
-// Lead towards the nearest place that makes sense now. Straight line, not a route: the streets are yours to choose.
+// Lead to the nearest place that makes sense now, street by street.
 function lead(pt, a, b, moving, ms) {
-  // Keep one direction, unless the walk has clearly gone towards something else.
+  // Keep one destination, unless the walk has clearly gone towards something else.
   const N = nearest(places, W.seen, pt, ms), keep = W.target && Core.timely(W.target, ms) && dist(pt, N.xy) > dist(pt, W.target.xy) * 0.6;
   const T = keep ? W.target : W.target = N;
-  if (!T) { W.guide = false; say(places.length ? 'Nothing to point to now' : 'No places loaded', places.length ? 'Just walk. Something may open later.' : 'Reopen the app while online.'); return; }
-  const m = dist(pt, T.xy);
-  if (m <= (T.r ?? RULES.arrive)) { W.guide = false; W.target = null; W.active = T; W.seen.add(T.id); W.last = ms; return check(pt, ms); }
-  const title = W.found.length ? 'Something for you' : 'Your first discovery';
-  if (!moving) { say(title, `About ${far(m)} to the ${compass(pt, T.xy)}. Start walking.`); return; }
-  const d = turn(a, b, T.xy), s = Math.abs(d) < 50 ? 'ahead' : d < 0 ? 'left' : 'right';
-  say(title, `About ${far(m)}, ${Math.abs(d) > 135 ? 'behind you' : s === 'ahead' ? 'ahead' : 'to your ' + s}.`);
-  if (W.led === -Infinity || s !== 'ahead' && ms - W.led > 75e3) { W.led = ms; touch(s); W.log.push({ t: ms, e: 'lead', id: T.id, side: s, m: Math.round(m) }); }
+  if (!T) { free(); say(places.length ? 'Nothing to point to now' : 'No places loaded', places.length ? 'Just walk. Something may open later.' : 'Reopen the app while online.'); return; }
+  if (dist(pt, T.xy) <= (T.r ?? RULES.arrive)) { free(); W.active = T; W.seen.add(T.id); W.last = ms; return check(pt, ms); }
+  guide(T.xy, W.found.length ? 'Something for you' : 'Your first discovery', pt, moving, ms);
 }
-$('point').onclick = () => { if (!W?.home) return; W.guide = true; W.target = null; W.led = -Infinity; check(W.trail.at(-1), W.now); };
+const free = () => { W.guide = false; W.target = W.goal = W.route = null; W.lined = false; };
+
+// Steps to a point: the next turn on screen, a touch just before it, two long ones when going the wrong way.
+let net = null;
+function guide(goal, title, pt, moving, ms) {
+  if (W.goal !== goal) { W.goal = goal; W.route = null; W.tried = -Infinity; }
+  W.title = title;
+  let at = W.route && Route.progress(W.route, pt, W.along);
+  if (!W.route || at.off > 28) {
+    if (ms - W.tried > 6000) {
+      W.tried = ms; net ??= Route.graph(segs); W.route = Route.find(net, pt, goal); W.along = 0; W.told = null; W.lined = false;
+      at = W.route && Route.progress(W.route, pt, 0);
+    }
+  }
+  const R = W.route, course = Route.deg(...W.way), face = moving ? course : Date.now() - compassAt < 3000 ? compassDeg : null;
+  if (R) W.along = at.s;
+  const way = R ? Route.deg(Route.point(R, at.s), Route.point(R, at.s + 16)) : Route.deg(pt, goal);
+  const go = R ? R.length - at.s : dist(pt, goal), left = `${far(go)} to go.`;
+  const off = face === null ? null : Route.diff(face, way);
+  if (!moving) {                                                        // standing: face the right way first
+    if (off === null) return say(title, `Set off ${compass([0, 0], [Math.sin(way * Math.PI / 180), Math.cos(way * Math.PI / 180)])}. ${left}`);
+    const ok = Math.abs(off) < (W.lined ? 35 : 22);
+    if (ok && !W.lined) navigator.vibrate?.(60);
+    W.lined = ok;
+    return say(title, ok ? `You are facing the right way. ${left}` : `${Math.abs(off) > 140 ? 'Turn around' : off < 0 ? 'Turn to your left' : 'Turn to your right'}. ${left}`);
+  }
+  W.lined = false;
+  if (Math.abs(off) > 120) {
+    if (W.told !== 'back' || ms - W.toldAt > 40e3) { W.told = 'back'; W.toldAt = ms; touch('back'); W.log.push({ t: ms, e: 'wrong way' }); }
+    return say(title, `Turn around. ${left}`);
+  }
+  if (W.told === 'back') W.told = null;
+  if (!R) return say(title, `${Math.abs(off) < 40 ? 'Straight on' : off < 0 ? 'Bear left' : 'Bear right'}. ${left}`);
+  const T = R.turns.find(t => t.s > at.s + 1), m = T ? T.s - at.s : Infinity, s = T && (T.d < 0 ? 'left' : 'right');
+  if (m <= 24 && W.told !== T) { W.told = T; touch(s); W.log.push({ t: ms, e: 'turn', side: s }); }
+  say(title, T && m <= 24 ? `Turn ${s} now. ${left}` : T && m < 150 ? `In ${far(m)}, turn ${s}. ${left}` : `Straight on. ${left}`);
+}
+$('point').onclick = () => { if (!W?.home) return; W.guide = true; W.target = null; check(W.trail.at(-1), W.now); };
 const awake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch {} };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && W && !W.sim) awake(); });
 function stop() {
@@ -134,17 +200,19 @@ document.querySelectorAll('[data-try]').forEach(b => b.onclick = () => touch(b.d
 $('times').onclick = e => { if (!e.target.dataset.h) return; hours = +e.target.dataset.h; [...$('times').children].forEach(b => b.classList.toggle('on', b === e.target)); };
 $('go').onclick = () => {
   if (!navigator.geolocation) return $('state').textContent = 'This browser cannot read your position.';
-  begin(false); awake(); touch('left');
+  begin(false); awake(); navigator.vibrate?.(60);
   watch = navigator.geolocation.watchPosition(p => fix(p.coords.latitude, p.coords.longitude, p.coords.accuracy, p.timestamp || Date.now()),
     e => (e.code === 1 || !W?.home) && say(e.code === 1 ? 'Location is switched off' : 'No position yet', e.code === 1 ? 'Allow location for this page in your browser, then start again.' : 'Step into the open for a moment.'),
     { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
 };
 $('demo').onclick = () => {
   begin(true);
-  const R = [[39.4738, -0.3786], [39.4752, -0.3792], [39.4763, -0.3801], [39.4770, -0.3799], [39.4776, -0.3793], [39.4776, -0.3786], [39.4785, -0.3785], [39.4795, -0.3778], [39.4797, -0.3790], [39.4797, -0.3796], [39.4783, -0.3797], [39.4778, -0.3803]];
-  const pts = []; R.forEach((p, i) => { if (!i) return; const q = R[i - 1], n = Math.ceil(dist(xy(...q), xy(...p)) / 8); for (let k = 0; k < n; k++) pts.push([q[0] + (p[0] - q[0]) * k / n, q[1] + (p[1] - q[1]) * k / n]); });
+  const at = xy(39.4752, -0.3757), first = nearest(places, new Set(), at, Date.now());      // from Plaça de la Reina
+  const stops = [at, ...first ? [first.xy] : [], ...['valldigna', 'moret', 'gats', 'julieta'].filter(k => k !== first?.id).map(k => places.find(p => p.id === k).xy)], pts = [];
+  net ??= Route.graph(segs);
+  stops.forEach((p, i) => { const r = i && Route.find(net, stops[i - 1], p); if (r) for (let d = 0; d < r.length; d += 8) pts.push(Route.point(r, d)); });
   let i = 0, ms = Date.now();                                            // time runs fast, so the touches fit
-  sim = setInterval(() => { if (i >= pts.length) return clearInterval(sim); ms += 60e3; fix(...pts[i++], 8, ms); }, 260);
+  sim = setInterval(() => { if (i >= pts.length) return clearInterval(sim); ms += 25e3; const p = pts[i++]; fix(...Core.geo(p), 8, ms); }, 260);
 };
 $('rate').onclick = e => { const r = e.target.dataset.r; if (!r) return; W.log.push({ t: Date.now(), e: r, id: W.rating }); idle(); };
 $('pk').onclick = () => { $('pocket').hidden = false; };

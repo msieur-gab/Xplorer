@@ -2,6 +2,7 @@
 const Core = (() => {
   const LAT0 = 39.4775, KX = 111320 * Math.cos(LAT0 * Math.PI / 180), KY = 110574;
   const xy = (lat, lon) => [(lon + 0.3795) * KX, (lat - LAT0) * KY];
+  const geo = p => [LAT0 + p[1] / KY, p[0] / KX - 0.3795];
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const RULES = {
     notice: 60,        // metres: how close before a touch
@@ -63,6 +64,6 @@ const Core = (() => {
     }
     return best;
   }
-  return { xy, dist, turn, side, compass, nearest, far, local, timely, choose, snap, RULES };
+  return { xy, geo, dist, turn, side, compass, nearest, far, local, timely, choose, snap, RULES };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

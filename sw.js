@@ -1,8 +1,8 @@
 // All of Gab's GitHub Pages apps share one origin, so every name here starts with "xplorer-"
 // and nothing outside that prefix is ever read or deleted.
-const VERSION = 4;                       // raise with every release
+const VERSION = 5;                       // raise with every release
 const SHELL = `xplorer-shell-${VERSION}`;
-const FILES = ['./', 'index.html', 'css/style.css', 'js/core.js', 'js/app.js', 'data/places.json', 'data/streets.json', 'manifest.webmanifest', 'icons/icon.svg'];
+const FILES = ['./', 'index.html', 'css/style.css', 'js/core.js', 'js/route.js', 'js/app.js', 'data/places.json', 'data/streets.json', 'manifest.webmanifest', 'icons/icon.svg'];
 
 // The whole release is saved together, past the browser's own cache, so versions never mix.
 self.addEventListener('install', e => e.waitUntil(
