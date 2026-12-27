@@ -198,10 +198,17 @@ function whereTo() {
     const b = document.createElement('button'); b.textContent = c.name; b.classList.toggle('on', c === city);
     b.onclick = () => { chosen = true; enter(c.id).then(whereTo, () => { $('state').textContent = `${c.name} could not load. Try again while online.`; }); }; return b;
   }));
-  chips($('areas'), area, k => { area = k; whereTo(); }, true);
-  if (!area) return $('where').textContent = 'Start where you are, and see what comes.';
-  const spotAt = spotLL && xy(...spotLL), now = Date.now(), n = `${things(open4(area, now).length)} open now.`, g = spotAt && gate(area, spotAt, now), m = g && dist(spotAt, g.xy);
-  $('where').textContent = !g ? n : inside(area, spotAt) ? `You are there. ${n}` : m > 50e3 ? `You are far from ${city.name}. ${n}` : `${far(m)} to the ${compass(spotAt, g.xy)}. ${n}${m > 2500 ? ' Far on foot: ride there first.' : ''}`;
+  $('cities').hidden = $('cityh').hidden = cities.length < 2;              // one city: nothing to choose
+  // The chosen neighbourhoods come first: where each is from you, and how much is open there now. The nearest leads.
+  const spot = spotLL && xy(...spotLL), now = Date.now();
+  const rows = Object.entries(city?.areas ?? {}).map(([k, name]) => {
+    const g = spot && gate(k, spot, now), m = g ? dist(spot, g.xy) : Infinity, here = !!spot && inside(k, spot), n = `${things(open4(k, now).length)} open now.`;
+    return { k, name, m: here ? 0 : m, about: here ? `You are here. ${n}` : m < 50e3 ? `${far(m)} to the ${compass(spot, g.xy)}. ${n}${m > 2500 ? ' Ride there first.' : ''}` : n };
+  });
+  if (spot) rows.sort((a, b) => a.m - b.m);
+  const row = (name, about, on, pick) => { const b = document.createElement('button'), s = document.createElement('small'); b.textContent = name; s.textContent = about; b.append(s); b.classList.toggle('on', on); b.onclick = pick; return b; };
+  $('areas').replaceChildren(...rows.map(r => row(r.name, r.about, r.k === area, () => { area = r.k; whereTo(); })),
+    row('Anywhere', 'Start where you are, and see what comes.', !area, () => { area = null; whereTo(); }));
 }
 // Your position is only read here if you already allowed it; nothing pops up.
 function locate() {
@@ -211,7 +218,7 @@ function locate() {
 // ---- walking
 function begin(isSim) {
   W = { t0: 0, home: null, trail: [], found: [], seen: new Set(), last: -Infinity, active: null, late: false, lead: null, offer: null, met: 0, side: '', rating: null, rot: 0, goal: null, route: null, along: 0, tried: -Infinity, told: null, lined: false, moving: false, area, until: 0, title: '', log: [], sim: isSim, way: null, paused: 0, near: null };
-  known = new Float32Array(segs.length).fill(Infinity); view = { span: 240, x: 0, y: 0 }; show('walk'); say('Finding you…', 'This works best under open sky.');
+  known = new Float32Array(segs.length).fill(Infinity); sought = 0; $('seek').hidden = true; view = { span: 240, x: 0, y: 0 }; show('walk'); say('Finding you…', 'This works best under open sky.');
 }
 let changing = null;
 function fix(lat, lon, err, ms) {
@@ -234,7 +241,7 @@ function fix(lat, lon, err, ms) {
 // How close your path came to every step of street. The map draws from it.
 function reveal(pt, into = known) { segs.forEach((g, i) => { const d = Math.min(dist(g[0], pt), dist(g[1], pt)); if (d < into[i]) into[i] = d; }); }
 function check(pt, ms) {
-  W.now = ms; keep();
+  W.now = ms; keep(); seek();
   if (W.paused) return;
   const [a, b] = W.way, moving = W.moving = dist(a, b) > 5 && ms - W.lastFix < 12e3;
   if (W.lead) return follow(pt, moving, ms);
@@ -292,7 +299,7 @@ function follow(pt, moving, ms) {
     drop(); W.late = false; hours = 0; touch('here'); W.rating = 'home'; return say('Back where you began', 'End the walk, or go on.');
   }
   W.hint = p && m < 60 ? ' ' + p.text : '';                              // close by: what to look for
-  const go = guide(goal, p ? (asked || m < 60 ? p.name : 'Something for you') : 'Back to your start', pt, moving, ms);
+  const go = guide(goal, p ? (asked === true || m < 60 ? p.name : asked === 'hint' ? hintOf(p) : 'Something for you') : 'Back to your start', pt, moving, ms);
   W.lead.best = Math.min(W.lead.best, go);
   // Asked for: it stays until you leave it.
   if (!asked && go > W.lead.best + 35) { W.log.push({ t: ms, e: 'let go', id: p?.id ?? 'home' }); drop(); if (p) W.last = ms; idle(); }
@@ -337,7 +344,7 @@ function guide(goal, title, pt, moving, ms) {
 // ---- staying: nothing touches you, the clock waits, and you can see what else is close
 function stay() {
   if (!W?.home || W.paused) return go();
-  W.paused = Date.now(); W.held = W.lead; drop(); W.active = null; const pt = W.trail.at(-1);
+  W.paused = Date.now(); W.held = W.lead; drop(); W.active = null; $('seek').hidden = true; const pt = W.trail.at(-1);
   W.near = places.filter(p => !W.found.some(f => f.id === p.id) && Core.timely(p, W.now)).map(p => ({ ...p, m: dist(pt, p.xy) })).filter(p => p.m < 230).sort((a, b) => a.m - b.m).slice(0, 3);
   $('pause').textContent = 'Walk on'; $('t').textContent = here()?.name ?? 'Paused'; $('d').hidden = false;
   $('d').textContent = W.near.length ? 'Take your time. Also close by:' : 'Take your time. Nothing else is open close by.';
@@ -350,9 +357,38 @@ function go(p) {
   if (!W?.paused) return;
   const d = Date.now() - W.paused; W.t0 += W.sim ? 0 : d; W.last += W.sim ? 0 : d; W.paused = 0; W.near = null; $('pause').textContent = 'Pause'; idle();
   if (p) take(places.find(q => q.id === p.id), true); else if (W.held) take(W.held.p, W.held.asked);
-  W.held = null;
+  W.held = null; seek(true);
 }
 $('pause').onclick = stay; $('linger').onclick = stay;
+
+// ---- hints: what is still to discover in the neighbourhood you are in. By kind and distance, never by name.
+const HINT = { see: 'Something to see', art: 'Art on the street', cafe: 'A café', eat: 'Somewhere to eat', night: 'A bar for the evening', shop: 'A shop' };
+const hintOf = p => p.hint ?? HINT[p.kind] ?? 'Something to discover';
+const hhmm = h => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.round(h % 1 * 60)).padStart(2, '0')}`;
+function until(p, ms) {                                                   // when it closes, or stops being worth the walk
+  const now = Core.local(ms), y = Core.local(ms - 864e5), end = (list, h) => list?.find(([a, b]) => h >= a && h < b)?.[1];
+  const day = d => p.special?.[d.date] ?? p.hours?.[d.day], late = list => { const e = end(list, now.h + 24); return e === undefined ? undefined : e - 24; };   // a slot that began yesterday
+  const shut = p.hours ? end(day(now), now.h) ?? late(day(y)) : Infinity, worth = end(p.when, now.h) ?? late(p.when);
+  const t = Math.min(shut ?? Infinity, worth ?? Infinity); return isFinite(t) ? t : null;
+}
+const where = () => { const pt = W?.trail.at(-1); return pt && (Object.keys(city.areas).find(k => inside(k, pt)) ?? W.area); };
+let sought = 0;
+function seek(now) {                                                      // the button on the map: how many are left here
+  if (!W || !now && Date.now() - sought < 10e3) return; sought = Date.now();
+  const k = where(); $('seek').hidden = !k || !!W.paused; if (k) $('seek').textContent = `${open4(k, W.now ?? Date.now()).length} to discover`;
+}
+$('seek').onclick = () => {
+  const k = where(), pt = W.trail.at(-1), ms = W.now ?? Date.now(); if (!k) return;
+  const list = open4(k, ms).map(p => ({ p, m: dist(pt, p.xy) })).sort((a, b) => a.m - b.m);
+  $('hints-t').textContent = `To discover in ${city.areas[k]}`;
+  $('hints-l').replaceChildren(...list.map(({ p, m }) => {
+    const b = document.createElement('button'), s = document.createElement('small'), t = until(p, ms);
+    b.textContent = hintOf(p); s.textContent = ` ${far(m)} to the ${compass(pt, p.xy)}${t === null ? '' : `, until ${hhmm(t)}`}.`; b.append(s);
+    b.onclick = () => { $('hints').close(); if (W.paused) { W.held = null; go(); } take(p, 'hint'); }; return b;
+  }));
+  $('hints-none').hidden = list.length > 0; $('hints').showModal();
+};
+$('hints-x').onclick = () => $('hints').close();
 // The place you are at, if any: a picture belongs to it. Otherwise it marks a find of your own.
 const here = () => { const p = W.found.at(-1); return p && dist(p.xy, W.trail.at(-1)) < 80 ? p : null; };
 // A picture belongs to where the phone was when you took it: the GPS itself, not the nearest street, and never an old position.
