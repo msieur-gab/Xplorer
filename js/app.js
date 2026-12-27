@@ -157,6 +157,6 @@ $('save').onclick = () => {
 $('again').onclick = () => { W = null; show('home'); };
 addEventListener('resize', draw);
 
-fetch('places.json').then(r => r.json()).then(l => { places = l.map(p => ({ ...p, xy: xy(...p.at) })); }).catch(() => { $('state').textContent = 'The places could not load. Reopen the page.'; });
+fetch('data/places.json').then(r => r.json()).then(l => { places = l.map(p => ({ ...p, xy: xy(...p.at) })); }).catch(() => { $('state').textContent = 'The places could not load. Reopen the page.'; });
 loadStreets();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

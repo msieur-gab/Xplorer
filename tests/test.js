@@ -1,6 +1,6 @@
-// node test.js
-const C = require('./core.js'), assert = require('assert');
-const P = require('./places.json').map(p => ({ ...p, xy: C.xy(...p.at) })), by = id => P.find(p => p.id === id);
+// node tests/test.js
+const C = require('../js/core.js'), assert = require('assert');
+const P = require('../data/places.json').map(p => ({ ...p, xy: C.xy(...p.at) })), by = id => P.find(p => p.id === id);
 const at = s => Date.parse(s + '+01:00');
 assert.equal(C.side([0, 0], [0, 10], [-20, 20]), 'left');
 assert.equal(C.side([0, 0], [0, 10], [20, 20]), 'right');

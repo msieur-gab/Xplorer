@@ -13,12 +13,12 @@ This first version covers El Carmen, Valencia. It is a test on a phone, before t
 Any static host over HTTPS works, such as GitHub Pages. Location and vibration need a phone; vibration works in Chrome on Android, not on iPhone. Keep the page open while walking: **Pocket** blacks out the screen and ignores accidental taps.
 
     python3 -m http.server   # then open http://localhost:8000
-    node test.js
+    node tests/test.js
 
 ## What to change
 
-- `places.json`: the places. One sentence each, when they make sense (`when`) and when they are open (`hours`, Sunday first; 25.5 is 1:30 the next morning; `special` for holidays).
-- `RULES` in `core.js`: how close, how often, and how poor the GPS may be before it stays silent.
+- `data/places.json`: the places. One sentence each, when they make sense (`when`) and when they are open (`hours`, Sunday first; 25.5 is 1:30 the next morning; `special` for holidays).
+- `RULES` in `js/core.js`: how close, how often, and how poor the GPS may be before it stays silent.
 
 ## Privacy
 

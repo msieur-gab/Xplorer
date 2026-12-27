@@ -1,4 +1,4 @@
-const V = 'xplorer-1', F = ['./', 'index.html', 'core.js', 'app.js', 'places.json', 'manifest.webmanifest', 'icon.svg'];
+const V = 'xplorer-2', F = ['./', 'index.html', 'css/style.css', 'js/core.js', 'js/app.js', 'data/places.json', 'manifest.webmanifest', 'icons/icon.svg'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(F)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('xplorer-') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 // Fresh when online, saved copy when not.
