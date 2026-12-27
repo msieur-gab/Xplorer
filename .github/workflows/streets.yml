@@ -2,7 +2,7 @@ name: Refresh streets
 on:
   workflow_dispatch:
   push:
-    paths: [tools/fetch-osm.mjs]
+    paths: [tools/fetch-osm.mjs, data/cities.json, 'data/*/*/city.json']
 permissions:
   contents: write
 jobs:

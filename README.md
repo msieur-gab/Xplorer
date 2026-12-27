@@ -8,7 +8,7 @@ If you gave a time to be back, two long touches say when to drift home. Once.
 
 The map is black on white and starts empty. Streets appear as you walk them, so the map shows what you discovered instead of giving it away. Tap it to see the neighbourhood, pinch and drag to look around, hold it to see every street.
 
-This first version covers four parts of Valencia: El Carmen, the old town around Plaça de la Reina and Plaça de la Mare de Déu, Russafa and El Cabanyal. You don't choose one: it leads you to whatever is nearest. It is a test on a phone, before the touches move to the wrist and the map to an e-ink screen.
+This first version covers parts of Valencia: El Carmen, the old town around Plaça de la Reina and Plaça de la Mare de Déu, Russafa and El Cabanyal. Pick a neighbourhood, or start where you are and it leads you to whatever is nearest. The app opens the city closest to you. It is a test on a phone, before the touches move to the wrist and the map to an e-ink screen.
 
 **Pause** whenever a place deserves more time: nothing touches you, the clock waits, and up to three other places close by are listed. Pictures come out like those of a thermal-printer camera, one black dot for every pixel of the screen, and mark the place you are at or a find of your own. A find has a name, a sentence and its GPS position, and is private unless you mark it as shareable. Pictures and finds can be removed, right away or later. Nothing is shared yet: the mark only records your choice. Finished walks can be opened again; tap a place to find it on the map.
 
@@ -21,7 +21,11 @@ Any static host over HTTPS works, such as GitHub Pages. Location and vibration n
 
 ## What to change
 
-- `data/places.json`: the places. One sentence each, when they make sense (`when`) and when they are open (`hours`, Sunday first; 25.5 is 1:30 the next morning; `special` for holidays; `r` when a place is large and counts as reached from further away).
+Each city has its own folder, `data/<country>/<city>/`, such as `data/es/valencia/`, and is listed in `data/cities.json`.
+
+- `city.json`: its name, its centre (distances are measured from it), its time zone, its neighbourhoods (`areas`), the simulated walk (`demo`), and the boxes its streets are downloaded from (`osm`, south,west,north,east).
+- `places.json`: the places. One sentence each, the neighbourhood they are in (`area`), when they make sense (`when`) and when they are open (`hours`, Sunday first; 25.5 is 1:30 the next morning; `special` for holidays; `r` when a place is large and counts as reached from further away).
+- `streets.json` and `osm-named.json`: downloaded, never written by hand (see The map).
 - `RULES` in `js/core.js`: how close, how often, and how poor the GPS may be before it stays silent.
 
 A switch on the first screen turns everything dark for the evening. Prints stay on white paper.
@@ -32,7 +36,16 @@ Every GitHub Pages site of one account shares the same browser storage. This app
 
 ## The map
 
-Streets come from OpenStreetMap as plain coordinates, in `data/streets.json`. The **Refresh streets** action downloads them again; areas are listed in `tools/fetch-osm.mjs`. The drawing is the app's own: a few lines of canvas code, with no map library and no map tiles.
+Streets come from OpenStreetMap as plain coordinates, in `data/streets.json`. The **Refresh streets** action downloads them again, for every city, from the boxes in each `city.json`. It also runs by itself when a `city.json` or `data/cities.json` changes. Locally: `node tools/fetch-osm.mjs`, or `node tools/fetch-osm.mjs de/munich` for one city.
+
+### Adding a city
+
+1. Make its folder, such as `data/de/munich/`, with a `city.json` (copy Valencia's and change it) and a `places.json`.
+2. Add `"de/munich"` to `data/cities.json`.
+3. Download its streets: `node tools/fetch-osm.mjs de/munich`. `osm-named.json` then lists the named places of OpenStreetMap there, to choose from and to check pins.
+4. Run `node tests/test.js`: every place must sit in one of the city's neighbourhoods and be reachable on foot. Then push.
+
+A phone keeps the cities it has opened, so it works offline there. The drawing is the app's own: a few lines of canvas code, with no map library and no map tiles.
 
 ## Privacy
 

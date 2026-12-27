@@ -1,11 +1,12 @@
 // Decisions only: no screen, no sensors. Everything here can be tested in Node.
 const Core = (() => {
-  const LAT0 = 39.4775, KX = 111320 * Math.cos(LAT0 * Math.PI / 180), KY = 110574;
-  const xy = (lat, lon) => [(lon + 0.3795) * KX, (lat - LAT0) * KY];
-  const geo = p => [LAT0 + p[1] / KY, p[0] / KX - 0.3795];
+  // Positions become metres east and north of the city's centre. Flat is close enough within a city.
+  let LAT0 = 0, LON0 = 0, KX = 111320, ZONE = 'UTC';
+  const KY = 110574;
+  function city(c) { [LAT0, LON0] = c.centre; KX = 111320 * Math.cos(LAT0 * Math.PI / 180); ZONE = c.timeZone; }
+  const xy = (lat, lon) => [(lon - LON0) * KX, (lat - LAT0) * KY];
+  const geo = p => [LAT0 + p[1] / KY, LON0 + p[0] / KX];
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-  // Barrios to choose from. A place says which one it is in.
-  const AREAS = { carmen: 'El Carmen', centre: 'Cathedral and market', parterre: 'Parterre', russafa: 'Ruzafa', cabanyal: 'El Cabanyal' };
   const RULES = {
     sense: 200,        // metres: how close before it appears on the map, without a name
     notice: 70,        // metres: how close before a touch
@@ -33,10 +34,10 @@ const Core = (() => {
   const nearest = (places, seen, pt, ms) => places.filter(p => !seen.has(p.id) && timely(p, ms)).sort((x, y) => dist(pt, x.xy) - dist(pt, y.xy))[0] || null;
   const far = m => m >= 950 ? `${(m / 1000).toFixed(1)} km` : `${Math.max(10, Math.round(m / (m > 200 ? 50 : 10)) * (m > 200 ? 50 : 10))} m`;
 
-  // Opening hours are decimal hours on Valencia time; 25.5 means 1:30 the next morning.
+  // Opening hours are decimal hours on the city's own time; 25.5 means 1:30 the next morning.
   function local(ms) {
     const p = {};
-    new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
       .formatToParts(ms).forEach(x => p[x.type] = x.value);
     const date = `${p.year}-${p.month}-${p.day}`;
     return { date, day: new Date(date + 'T12:00Z').getUTCDay(), h: +p.hour + p.minute / 60 };
@@ -67,6 +68,6 @@ const Core = (() => {
     }
     return best;
   }
-  return { xy, geo, dist, turn, side, compass, nearest, far, local, timely, choose, snap, RULES, AREAS };
+  return { city, xy, geo, dist, turn, side, compass, nearest, far, local, timely, choose, snap, RULES };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

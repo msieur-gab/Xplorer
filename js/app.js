@@ -12,7 +12,22 @@ const say = (t, d = '', rate = false, offer = '') => {
   $('point').hidden = !offer; if (offer) $('point').textContent = offer; $('stay').hidden = true; draw();
 };
 
-// ---- streets: shipped with the app
+// ---- the city: its streets and places ship with the app, one folder each (data/<country>/<city>/)
+const FIRST = 'es/valencia';                                              // walks saved before there were cities were all here
+let cities = [], city = null;
+function closest(lat, lon) {
+  const k = Math.cos(lat * Math.PI / 180), d = c => (c.centre[0] - lat) ** 2 + ((c.centre[1] - lon) * k) ** 2;
+  return cities.reduce((a, b) => d(b) < d(a) ? b : a, cities[0])?.id;
+}
+async function enter(id) {
+  if (city?.id === id) return;
+  const c = cities.find(c => c.id === id) ?? cities[0], dir = `data/${c.id}/`, get = f => fetch(dir + f).then(r => r.json());
+  const [ways, list] = await Promise.all([get('streets.json'), get('places.json')]);
+  Core.city(c); city = c; net = null;
+  segs = cut(ways); places = list.map(p => ({ ...p, xy: xy(...p.at) }));
+  if (!(area in c.areas)) area = null;
+  write('xplorer-city', c.id);
+}
 function cut(ways) {
   const out = [];
   for (const w of ways) for (let i = 1; i < w.length; i++) {
@@ -24,11 +39,12 @@ function cut(ways) {
   }
   return out;
 }
-async function loadStreets() {
+async function load() {
   try {
-    segs = cut(await (await fetch('data/streets.json')).json());
+    cities = await Promise.all((await (await fetch('data/cities.json')).json()).map(async id => ({ id, ...await (await fetch(`data/${id}/city.json`)).json() })));
+    const kept = read('xplorer-city'); await enter(cities.some(c => c.id === kept) ? kept : cities[0].id);
     try { localStorage.removeItem('xplorer-streets-1'); } catch {}
-    $('state').textContent = 'Ready. This works offline too.';
+    $('state').textContent = 'Ready. This works offline too.'; locate();
   } catch { $('state').textContent = 'The streets could not load. Reopen the app while online.'; }
 }
 
@@ -126,30 +142,35 @@ function frame() {
 }
 const draw = () => { if (!W) return; turnMap(); frame(); paint($('map'), whole, false, W, met); marks(); };
 
-// ---- where to: a barrio gives you a direction, not a route. Everything on the way still counts.
-let area = null, spotAt = null;
+// ---- where to: a neighbourhood gives you a direction, not a route. Everything on the way still counts.
+// A city you pick stays until the page is opened again; a real walk always goes by where you are.
+let area = null, spotLL = null, chosen = false;
 const open4 = (k, ms) => places.filter(p => p.area === k && Core.timely(p, ms) && !W?.found.some(f => f.id === p.id));
 const things = n => n === 1 ? '1 discovery' : `${n || 'No'} discoveries`;
-// Its nearest open discovery is the way in; being close to that counts as being in the barrio.
+// Its nearest open discovery is the way in; being close to that counts as being in the neighbourhood.
 function gate(k, pt, ms) {
   const l = open4(k, ms), p = (l.length ? l : places.filter(p => p.area === k)).sort((a, b) => dist(a.xy, pt) - dist(b.xy, pt))[0];
-  return p && { id: 'area-' + k, gate: k, name: Core.AREAS[k], text: '', xy: p.xy, r: 120 };
+  return p && { id: 'area-' + k, gate: k, name: city.areas[k], text: '', xy: p.xy, r: 120 };
 }
 const inside = (k, pt) => places.some(p => p.area === k && dist(p.xy, pt) < 200);
 function chips(box, now, pick, any) {
-  box.replaceChildren(...[...any ? [[null, 'Anywhere']] : [], ...Object.entries(Core.AREAS)].filter(([k]) => any || k !== now).map(([k, t]) => {
+  box.replaceChildren(...[...any ? [[null, 'Anywhere']] : [], ...Object.entries(city?.areas ?? {})].filter(([k]) => any || k !== now).map(([k, t]) => {
     const b = document.createElement('button'); b.textContent = t; b.classList.toggle('on', any && k === now); b.onclick = () => pick(k); return b;
   }));
 }
 function whereTo() {
+  $('cities').replaceChildren(...cities.map(c => {
+    const b = document.createElement('button'); b.textContent = c.name; b.classList.toggle('on', c === city);
+    b.onclick = () => { chosen = true; enter(c.id).then(whereTo, () => { $('state').textContent = `${c.name} could not load. Try again while online.`; }); }; return b;
+  }));
   chips($('areas'), area, k => { area = k; whereTo(); }, true);
   if (!area) return $('where').textContent = 'Start where you are, and see what comes.';
-  const now = Date.now(), n = `${things(open4(area, now).length)} open now.`, g = spotAt && gate(area, spotAt, now), m = g && dist(spotAt, g.xy);
-  $('where').textContent = !g ? n : inside(area, spotAt) ? `You are there. ${n}` : `${far(m)} to the ${compass(spotAt, g.xy)}. ${n}${m > 2500 ? ' Far on foot: ride there first.' : ''}`;
+  const spotAt = spotLL && xy(...spotLL), now = Date.now(), n = `${things(open4(area, now).length)} open now.`, g = spotAt && gate(area, spotAt, now), m = g && dist(spotAt, g.xy);
+  $('where').textContent = !g ? n : inside(area, spotAt) ? `You are there. ${n}` : m > 50e3 ? `You are far from ${city.name}. ${n}` : `${far(m)} to the ${compass(spotAt, g.xy)}. ${n}${m > 2500 ? ' Far on foot: ride there first.' : ''}`;
 }
 // Your position is only read here if you already allowed it; nothing pops up.
 function locate() {
-  whereTo(); navigator.permissions?.query({ name: 'geolocation' }).then(s => s.state === 'granted' && navigator.geolocation.getCurrentPosition(p => { spotAt = xy(p.coords.latitude, p.coords.longitude); whereTo(); }, () => {}, { maximumAge: 60e3, timeout: 20000 })).catch(() => {});
+  whereTo(); navigator.permissions?.query({ name: 'geolocation' }).then(s => s.state === 'granted' && navigator.geolocation.getCurrentPosition(async p => { const { latitude: la, longitude: lo } = p.coords; try { if (!W && !chosen) await enter(closest(la, lo)); } catch {} spotLL = [la, lo]; whereTo(); }, () => {}, { maximumAge: 60e3, timeout: 20000 })).catch(() => {});
 }
 
 // ---- walking
@@ -157,14 +178,17 @@ function begin(isSim) {
   W = { t0: 0, home: null, trail: [], found: [], seen: new Set(), last: -Infinity, active: null, late: false, lead: null, offer: null, met: 0, side: '', rating: null, rot: 0, goal: null, route: null, along: 0, tried: -Infinity, told: null, lined: false, moving: false, area, until: 0, title: '', log: [], sim: isSim, way: null, paused: 0, near: null };
   met = new Set(); view = { span: 240, x: 0, y: 0 }; show('walk'); say('Finding you…', 'This works best under open sky.');
 }
+let changing = null;
 function fix(lat, lon, err, ms) {
-  if (!W) return;
+  if (!W || changing || !city) return;                                  // no city yet: the next position will do
+  const c = !W.home && !W.sim && closest(lat, lon);                     // the first position of a walk decides its city
+  if (c && c !== city.id) { changing = enter(c).then(() => { if (W) W.area = area; }, () => {}).finally(() => { changing = null; }); return; }
   spot(xy(lat, lon), [+lat.toFixed(6), +lon.toFixed(6), Math.round(err)]);
   if (err > RULES.maxError) { if (!W.home) say('Finding you…', `GPS is within ${Math.round(err)} m. Waiting for better.`); return; }
   const raw = xy(lat, lon); W.gps = [+lat.toFixed(6), +lon.toFixed(6), Math.round(err)];
   const on = W.lead && W.route && Route.progress(W.route, raw, W.along);  // on the way you are led: do not hop to a parallel street
   const pt = on && on.off <= 12 ? Route.point(W.route, on.s) : snap(raw, segs, 20) || raw;
-  if (!W.home) { W.home = pt; W.t0 = W.lastFix = ms; W.trail.push(pt); W.way = [pt, pt]; W.log.push({ t: ms, e: 'start' }); reveal(pt); return check(pt, ms); }
+  if (!W.home) { W.city = city.id; W.home = pt; W.t0 = W.lastFix = ms; W.trail.push(pt); W.way = [pt, pt]; W.log.push({ t: ms, e: 'start' }); reveal(pt); return check(pt, ms); }
   const prev = W.trail.at(-1), step = dist(prev, pt), dt = (ms - W.lastFix) / 1000;
   if (step < 6) return check(pt, ms);
   if (W.lastFix && step / Math.max(dt, 1) > 4 && step > 40) return;     // a GPS jump, not a step
@@ -365,15 +389,15 @@ $('dry').onclick = () => { $('paper').hidden = true; };
 const LIVE = 'xplorer-live', PAST = 'xplorer-walks', r1 = p => [Math.round(p[0]), Math.round(p[1])];
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const write = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-const slim = w => ({ t0: w.t0, home: r1(w.home), trail: w.trail.map(r1), found: w.found.map(({ id, name, text, xy, t, prints, own, gps, share, unsure }) => ({ id, name, text, xy: r1(xy), t, prints, own, gps, share, unsure })) });
+const slim = w => ({ city: w.city ?? city.id, t0: w.t0, home: r1(w.home), trail: w.trail.map(r1), found: w.found.map(({ id, name, text, xy, t, prints, own, gps, share, unsure }) => ({ id, name, text, xy: r1(xy), t, prints, own, gps, share, unsure })) });
 let kept = 0;
 function keep(now) {
   if (!W?.home || W.sim || !now && Date.now() - kept < 5000) return; kept = Date.now();
   write(LIVE, { ...slim(W), seen: [...W.seen], hours, log: W.log, at: Date.now(), late: W.late, area: W.area, lead: (W.lead ?? W.held) && { id: (W.lead ?? W.held).p?.id ?? null, asked: (W.lead ?? W.held).asked } });
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) keep(true); });
-function resume() {
-  const s = read(LIVE); if (!s) return; begin(false);
+async function resume() {
+  const s = read(LIVE); if (!s) return; await enter(s.city ?? FIRST); begin(false);
   Object.assign(W, { t0: s.t0, home: s.home, trail: s.trail, found: s.found, seen: new Set(s.seen), log: s.log, late: !!s.late, area: s.area ?? null, lastFix: Date.now(), now: Date.now(), way: [s.trail.at(-1), s.trail.at(-1)] });
   hours = s.hours; W.trail.forEach(reveal); W.log.push({ t: Date.now(), e: 'resumed' });
   const p = s.lead?.id && (places.find(q => q.id === s.lead.id) ?? (s.lead.id.startsWith('area-') ? gate(s.lead.id.slice(5), W.trail.at(-1), W.now) : null)); if (s.lead && (p || s.lead.id === null)) take(p || null, s.lead.asked); else idle(); listen();
@@ -403,9 +427,10 @@ function listen() {
     { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
 }
 $('demo').onclick = () => {
+  if (!city) return;
   begin(true); W.area = null;
-  const at = xy(39.4752, -0.3757), first = nearest(places, new Set(), at, Date.now());      // from Plaça de la Reina
-  const stops = [at, ...first ? [first.xy] : [], ...['valldigna', 'cccc', 'gats', 'julieta'].filter(k => k !== first?.id).map(k => places.find(p => p.id === k).xy)], pts = [];
+  const demo = city.demo ?? {}, at = xy(...demo.start ?? city.centre), first = nearest(places, new Set(), at, Date.now());
+  const stops = [at, ...first ? [first.xy] : [], ...(demo.stops ?? []).filter(k => k !== first?.id).map(k => places.find(p => p.id === k)?.xy).filter(Boolean)], pts = [];
   net ??= Route.graph(segs);
   stops.forEach((p, i) => { const r = i && Route.find(net, stops[i - 1], p); if (r) for (let d = 0; d < r.length; d += 8) pts.push(Route.point(r, d)); });
   let i = 0, ms = Date.now();                                            // time runs fast, so the touches fit
@@ -446,6 +471,7 @@ const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month
 const length = w => { let m = 0; w.trail.forEach((p, i) => { if (i) m += dist(p, w.trail[i - 1]); }); return (m / 1000).toFixed(1) + ' km'; };
 const count = w => `${w.found.length} ${w.found.length === 1 ? 'place' : 'places'}`;
 function album(w, past) {
+  if ((w.city ?? FIRST) !== city.id) return enter(w.city ?? FIRST).then(() => album(w, past), () => {});
   const near = new Set(); w.trail.forEach(pt => segs.forEach((g, i) => { if (dist(g[0], pt) < 32) near.add(i); }));
   open = { w, near, pick: null, past }; show('sum'); $('sum').scrollTop = 0;
   $('save').hidden = past; $('del').hidden = !past; $('del').textContent = 'Delete this walk';
@@ -523,8 +549,7 @@ tint(!!read('xplorer-dark'));
 new ResizeObserver(() => draw()).observe($('sight'));                 // whatever changes its size, the map is redrawn, never stretched
 addEventListener('resize', () => { draw(); open && look(open.pick); });
 
-fetch('data/places.json').then(r => r.json()).then(l => { places = l.map(p => ({ ...p, xy: xy(...p.at) })); locate(); }).catch(() => { $('state').textContent = 'The places could not load. Reopen the page.'; });
-loadStreets(); shelf();
+load(); shelf();
 // ---- version: new ones are saved quietly in the background. The page never reloads unless asked.
 const V = self.XPLORER_RELEASE, note = (t = '') => { $('v').textContent = `Version ${V}${t && '. ' + t}`; };
 note();

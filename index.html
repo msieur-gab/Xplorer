@@ -13,7 +13,9 @@
 <body>
 <section id="home">
 <div id="top"><h1>Xplorer</h1><button id="dark" role="switch" aria-checked="false">Dark <i></i></button></div>
-<p>Pick a barrio, or start where you are, and take any street you like. When something close is worth a look, your phone gives you a touch. Walk towards it and it leads you there. Walk on and it goes quiet.</p>
+<p>Pick a neighbourhood, or start where you are, and take any street you like. When something close is worth a look, your phone gives you a touch. Walk towards it and it leads you there. Walk on and it goes quiet.</p>
+<h2>City</h2>
+<div class="row areas" id="cities"></div>
 <h2>Where to</h2>
 <div class="row areas" id="areas"></div>
 <p class="small" id="where" aria-live="polite"></p>
@@ -33,7 +35,7 @@
 </section>
 <section id="walk" hidden>
 <div id="sight"><canvas id="map" aria-label="Map of your walk"></canvas><button id="fab" class="shoot" aria-label="Take a picture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>
-<div id="card" aria-live="polite"><h2 id="t"></h2><p id="d"></p><button id="point" hidden>Take me there</button><div class="row" id="rate" hidden style="margin:0"><button id="linger">Stay a while</button><button data-r="good">Good</button><button data-r="noise">Noise</button></div><div id="stay" hidden><div id="near"></div><p class="small">Or head for another barrio:</p><div class="row areas" id="others"></div></div></div>
+<div id="card" aria-live="polite"><h2 id="t"></h2><p id="d"></p><button id="point" hidden>Take me there</button><div class="row" id="rate" hidden style="margin:0"><button id="linger">Stay a while</button><button data-r="good">Good</button><button data-r="noise">Noise</button></div><div id="stay" hidden><div id="near"></div><p class="small">Or head for another neighbourhood:</p><div class="row areas" id="others"></div></div></div>
 <div id="bar"><button id="pk">Pocket</button><button id="pause">Pause</button><button id="end">End</button></div>
 </section>
 <section id="pocket" hidden><p class="small">Hold to wake</p></section>
