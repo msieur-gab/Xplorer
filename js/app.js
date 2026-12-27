@@ -260,14 +260,18 @@ $('pause').onclick = stay; $('linger').onclick = stay;
 // The place you are at, if any: a picture belongs to it. Otherwise it marks a find of your own.
 const here = () => { const p = W.found.at(-1); return p && dist(p.xy, W.trail.at(-1)) < 80 ? p : null; };
 // A picture belongs to where the phone was when you took it: the GPS itself, not the nearest street, and never an old position.
+let woke = 0; document.addEventListener('visibilitychange', () => { woke = Date.now(); });
 function spot(at, gps) {
   if (!W) return; const now = Date.now(); W.raw = { at, gps, t: now };
   const s = W.shot; if (!s || gps[2] > 60 || s.done && (s.at ? now - s.done > 6e3 : now - s.done > 60e3)) return;
-  if (s.at && gps[2] >= s.gps[2]) return;
+  if (s.at && !s.soft && gps[2] >= s.gps[2]) return;
+  s.soft = false;
   s.at = at; s.gps = gps; if (s.p) { s.p.xy = at; s.p.gps = gps; delete s.p.unsure; s.tell?.(); keep(true); draw(); }
 }
 document.querySelectorAll('.shoot').forEach(b => b.onclick = () => {
-  if (!W?.home) return; const l = W.raw, fresh = l && Date.now() - l.t < 5e3 && l.gps[2] <= 60; W.shot = fresh ? { at: l.at, gps: l.gps } : {}; keep(true); $('cam').click();
+  if (!W?.home) return; const l = W.raw, age = l ? Date.now() - l.t : Infinity;
+  // Screen on and no news from the GPS means standing still. After the screen slept, an old position means nothing.
+  W.shot = l && l.gps[2] <= 60 && age < 60e3 && l.t > woke ? { at: l.at, gps: l.gps, soft: age > 5e3 } : {}; keep(true); $('cam').click();
   if (!W.sim) navigator.geolocation?.getCurrentPosition(p => { const c = p.coords; spot(xy(c.latitude, c.longitude), [+c.latitude.toFixed(6), +c.longitude.toFixed(6), Math.round(c.accuracy)]); }, () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
 });
 // The place it shows: only one you are really standing at. A second picture of your own find within a few steps joins the first.
@@ -275,7 +279,9 @@ const shown = at => at && W.found.map(p => [dist(p.xy, at), p]).filter(([m, p]) 
 $('cam').onchange = async () => {
   const f = $('cam').files[0]; $('cam').value = ''; if (!f || !W) return;
   try {
-    const key = await Print.make(f); const s = W.shot ??= {}; s.done = Date.now(); let p = shown(s.at); const made = !p;
+    const key = await Print.make(f); const s = W.shot ??= {};
+    for (let i = 0; i < 20 && !s.at; i++) await new Promise(r => setTimeout(r, 200));               // just woken up: give the GPS a moment
+    if (!W) return Print.drop(key); s.done = Date.now(); let p = shown(s.at); const made = !p;
     if (!p) { p = { id: 'own-' + Date.now(), own: true, name: 'A find of your own', text: '', xy: s.at ?? W.trail.at(-1), gps: s.gps ?? W.gps, unsure: !s.at || undefined, share: false, t: Date.now() }; W.found.push(p); s.p = p; }
     (p.prints ??= []).push(key); fresh = { p, key, made }; calm($('bin')); keep(true); draw();
     const i = await Print.image(key); $('fresh').replaceChildren(i); $('about').replaceChildren(...p.own ? [form(p, () => keep(true), s)] : []); $('paper').hidden = false; $('paper').scrollTop = 0;
