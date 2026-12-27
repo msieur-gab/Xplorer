@@ -45,4 +45,17 @@ for (const id of require('../data/cities.json')) {
 }
 const Pr = require('../js/print.js'), grey = Float32Array.from({ length: 6400 }, (_, i) => (i % 80) / 79 * 255), ink = Pr.dots(grey, 80, 80);
 const sum = (a, b) => ink.reduce((s, v, i) => s + (i % 80 >= a && i % 80 < b ? v : 0), 0); assert.ok(sum(0, 20) > sum(30, 50) && sum(30, 50) > sum(60, 80));
-console.log('all good');
+(async () => {                                                         // the one-bit print holds the very same dots, and is a PNG others can read
+  const zlib = require('zlib'), w = 83, h = 61, dots = Pr.dots(Float32Array.from({ length: w * h }, (_, i) => (i * 37) % 256), w, h);
+  const f = Buffer.from(await (await Pr.png(dots, w, h)).arrayBuffer()); assert.deepEqual([...f.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  let idat = null;
+  for (let at = 8; at < f.length;) {
+    const n = f.readUInt32BE(at), type = f.toString('latin1', at + 4, at + 8);
+    assert.equal(f.readUInt32BE(at + 8 + n), zlib.crc32(f.subarray(at + 4, at + 8 + n)), `${type}: wrong checksum`);
+    if (type === 'IHDR') assert.deepEqual([f.readUInt32BE(at + 8), f.readUInt32BE(at + 12), f[at + 16], f[at + 17]], [w, h, 1, 0]);
+    if (type === 'IDAT') idat = f.subarray(at + 8, at + 8 + n); at += 12 + n;
+  }
+  const raw = zlib.inflateSync(idat), row = 1 + Math.ceil(w / 8);
+  for (let y = 0; y < h; y++) { assert.equal(raw[y * row], 0); for (let x = 0; x < w; x++) assert.equal(raw[y * row + 1 + (x >> 3)] >> (7 - (x & 7)) & 1, dots[y * w + x] ? 0 : 1, `dot ${x},${y}`); }
+  console.log('all good');
+})().catch(e => { console.error(e); process.exit(1); });

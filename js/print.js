@@ -33,13 +33,29 @@ const Print = (() => {
     c.drawImage(im, (w - im.width * k) / 2, (h - im.height * k) / 2, im.width * k, im.height * k); return [cv, c];
   };
   const blob = (cv, ...as) => new Promise(r => cv.toBlob(r, ...as));
+  // The print as a PNG of one bit a dot, about five times smaller than the canvas makes it, every dot the same.
+  const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n; });
+  const chunk = (type, data) => {
+    const c = new Uint8Array(12 + data.length), v = new DataView(c.buffer); v.setUint32(0, data.length);
+    for (let i = 0; i < 4; i++) c[4 + i] = type.charCodeAt(i); c.set(data, 8);
+    let s = ~0; for (let i = 4; i < 8 + data.length; i++) s = CRC[(s ^ c[i]) & 255] ^ (s >>> 8);
+    v.setUint32(8 + data.length, ~s >>> 0); return c;
+  };
+  async function png(ink, w, h) {
+    const row = 1 + Math.ceil(w / 8), raw = new Uint8Array(row * h);   // each row: a zero (no filter), then eight dots a byte, a set bit is white paper
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) if (!ink[i]) raw[y * row + 1 + (x >> 3)] |= 128 >> (x & 7);
+    const head = new Uint8Array(13), v = new DataView(head.buffer); v.setUint32(0, w); v.setUint32(4, h); head[8] = 1;   // one bit, grey
+    const packed = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+    return new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', packed), chunk('IEND', new Uint8Array())], { type: 'image/png' });
+  }
   async function make(file) {
     const im = await createImageBitmap(file), w = Math.max(384, Math.min(1200, Math.floor(Math.min(innerWidth - 48, 384) * (devicePixelRatio || 1)))), h = Math.round(w * Math.min(1.34, im.height / im.width));
     const [cv, c] = sheet(im, w, h), d = c.getImageData(0, 0, w, h), g = new Float32Array(w * h);
     for (let i = 0; i < g.length; i++) g[i] = d.data[i * 4] * 0.3 + d.data[i * 4 + 1] * 0.59 + d.data[i * 4 + 2] * 0.11;
-    dots(g, w, h).forEach((v, i) => { d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v ? 0 : 255; d.data[i * 4 + 3] = 255; });
-    c.putImageData(d, 0, 0);
-    const key = 'print/' + Date.now(), box = await caches.open(STORE); await box.put(key, new Response(await blob(cv, 'image/png')));
+    const ink = dots(g, w, h);
+    const small = globalThis.CompressionStream ? await png(ink, w, h).catch(() => null) : null;   // older phones: the canvas makes it, bigger
+    if (!small) { ink.forEach((v, i) => { d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v ? 0 : 255; d.data[i * 4 + 3] = 255; }); c.putImageData(d, 0, 0); }
+    const key = 'print/' + Date.now(), box = await caches.open(STORE); await box.put(key, new Response(small ?? await blob(cv, 'image/png')));
     try {                                                                // no room for the photo? The print is still yours
       const k = Math.min(1, PHOTO / Math.max(im.width, im.height)), [ph] = sheet(im, Math.round(im.width * k), Math.round(im.height * k));
       await box.put(behind(key), new Response(await blob(ph, 'image/jpeg', 0.88))); navigator.storage?.persist?.();
@@ -55,6 +71,6 @@ const Print = (() => {
   }
   const photo = key => read(behind(key));
   const drop = async key => { const box = await caches.open(STORE); await box.delete(behind(key)); return box.delete(key); };
-  return { dots, make, image, photo, drop };
+  return { dots, png, make, image, photo, drop };
 })();
 if (typeof module !== 'undefined') module.exports = Print;
