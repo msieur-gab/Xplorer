@@ -1,13 +1,14 @@
 const $ = id => document.getElementById(id);
-const { xy, dist, side, choose, snap, RULES } = Core;
+const { xy, dist, turn, side, compass, nearest, far, choose, snap, RULES } = Core;
 const TOUCH = { left: [180], right: [180, 160, 180], ahead: [90, 110, 90, 110, 90], here: [900], home: [350, 500, 350] };
-const BOX = '39.4735,-0.3850,39.4815,-0.3735';
-const KEY = 'xplorer-streets-1';
+const BOX = '39.4685,-0.3900,39.4840,-0.3700';          // El Carmen and the streets leading to it
+const STORE = 'xplorer-data', STREETS = 'data/streets-2.json', OLD = 'xplorer-streets-1';
 let places = [], segs = [], met = new Set(), hours = 2, W = null, whole = false, wide = false, lock = null, watch = null, sim = null;
 
 const touch = k => navigator.vibrate?.(TOUCH[k]);
 const show = id => ['home', 'walk', 'sum'].forEach(s => $(s).hidden = s !== id);
-const say = (t, d = '', rate = false) => { $('t').textContent = t; $('d').textContent = d; $('rate').hidden = !rate; draw(); };
+const say = (t, d = '', rate = false) => { $('t').textContent = t; $('d').textContent = d; $('d').hidden = !d; $('rate').hidden = !rate; $('point').hidden = true; draw(); };
+const idle = () => { say('Just walk'); $('point').hidden = false; };
 
 // ---- streets: fetched once for the whole neighbourhood, then kept on the phone
 function cut(ways) {
@@ -22,7 +23,9 @@ function cut(ways) {
   return out;
 }
 async function loadStreets() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s?.length) { segs = cut(s); return ready(); } } catch {}
+  let box = null, old = null;
+  try { box = await caches.open(STORE); const s = await (await box.match(STREETS))?.json(); if (s?.length) { segs = cut(s); return ready(); } } catch {}
+  try { old = JSON.parse(localStorage.getItem(OLD)); if (old?.length) segs = cut(old); } catch {}
   $('state').textContent = 'Fetching the streets…';
   const q = `[out:json][timeout:25];way[highway~"^(pedestrian|footway|living_street|residential|service|steps|path|unclassified|tertiary|secondary|primary)$"][footway!~"sidewalk|crossing"](${BOX});out geom;`;
   for (const host of ['https://overpass-api.de', 'https://overpass.private.coffee']) {
@@ -31,10 +34,11 @@ async function loadStreets() {
       if (!r.ok) continue;
       const ways = (await r.json()).elements.filter(e => e.geometry).map(e => e.geometry.map(g => [+g.lat.toFixed(5), +g.lon.toFixed(5)]));
       if (!ways.length) continue;
-      try { localStorage.setItem(KEY, JSON.stringify(ways)); } catch {}
+      try { await box.put(STREETS, new Response(JSON.stringify(ways), { headers: { 'Content-Type': 'application/json' } })); localStorage.removeItem(OLD); } catch {}
       segs = cut(ways); return ready();
     } catch {}
   }
+  if (old?.length) return ready();
   $('state').textContent = 'The streets could not load. You can still walk; only your own line will be drawn. Reopen the page to try again.';
 }
 const ready = () => { $('state').textContent = 'Streets saved. Ready to walk offline.'; };
@@ -64,20 +68,27 @@ function paint(cv, all, fit) {
   W.found.forEach(p => { c.beginPath(); c.arc(...P(p.xy), 6, 0, 7); c.fill(); });
   if (!fit || cv === $('map')) { c.fillStyle = '#fff'; c.lineWidth = 4; c.beginPath(); c.arc(...P(tr.at(-1)), 9, 0, 7); c.fill(); c.stroke(); }
 }
-const draw = () => paint($('map'), whole, wide);
+// A small arrow at the edge of the map, only while being led somewhere.
+function arrow() {
+  const cv = $('map'), r = cv.getBoundingClientRect(), T = W?.guide && W.target;
+  if (!T || wide || !W.trail.length) return;
+  const p = W.trail.at(-1), a = Math.atan2(T.xy[0] - p[0], T.xy[1] - p[1]), R = Math.min(r.width, r.height) / 2 - 24, c = cv.getContext('2d');
+  c.save(); c.translate(r.width / 2, r.height / 2); c.rotate(a); c.fillStyle = '#000';
+  c.beginPath(); c.moveTo(0, -R - 14); c.lineTo(12, -R + 10); c.lineTo(-12, -R + 10); c.fill(); c.restore();
+}
+const draw = () => { paint($('map'), whole, wide); arrow(); };
 
 // ---- walking
 function begin(isSim) {
-  W = { t0: 0, home: null, trail: [], found: [], seen: new Set(), last: -Infinity, active: null, homeAt: -Infinity, log: [], sim: isSim, way: null };
+  W = { t0: 0, home: null, trail: [], found: [], seen: new Set(), last: -Infinity, active: null, homeAt: -Infinity, guide: true, target: null, led: -Infinity, log: [], sim: isSim, way: null };
   met = new Set(); wide = false; show('walk'); say('Finding you…', 'This works best under open sky.');
 }
 function fix(lat, lon, err, ms) {
   if (!W) return;
   if (err > RULES.maxError) { if (!W.home) say('Finding you…', `GPS is within ${Math.round(err)} m. Waiting for better.`); return; }
   const raw = xy(lat, lon);
-  if (Math.hypot(...raw) > 900 && !W.home) return say('You are outside El Carmen', 'Walk towards Plaça del Tossal and it will begin by itself.');
   const pt = snap(raw, segs, 20) || raw;
-  if (!W.home) { W.home = pt; W.t0 = W.lastFix = ms; W.trail.push(pt); W.way = [pt, pt]; W.log.push({ t: ms, e: 'start' }); reveal(pt); return say('Just walk', ''); }
+  if (!W.home) { W.home = pt; W.t0 = W.lastFix = ms; W.trail.push(pt); W.way = [pt, pt]; W.log.push({ t: ms, e: 'start' }); reveal(pt); return check(pt, ms); }
   const prev = W.trail.at(-1), step = dist(prev, pt), dt = (ms - W.lastFix) / 1000;
   if (step < 6) return check(pt, ms);
   if (W.lastFix && step / Math.max(dt, 1) > 4 && step > 40) return;     // a GPS jump, not a step
@@ -87,13 +98,14 @@ function fix(lat, lon, err, ms) {
 }
 function reveal(pt) { segs.forEach((g, i) => { if (dist(g[0], pt) < 32 || dist(g[1], pt) < 32) met.add(i); }); }
 function check(pt, ms) {
+  W.now = ms;
   const [a, b] = W.way, moving = dist(a, b) > 5;
   if (W.active) {
     if (dist(pt, W.active.xy) <= RULES.arrive) {
       const p = W.active; W.active = null; W.found.push(p); W.log.push({ t: ms, e: 'found', id: p.id });
       touch('here'); W.rating = p.id; return say(p.name, p.text, true);
     }
-    if (ms - W.last > RULES.letGo) { W.log.push({ t: ms, e: 'let go', id: W.active.id }); W.active = null; say('Just walk', ''); }
+    if (ms - W.last > RULES.letGo) { W.log.push({ t: ms, e: 'let go', id: W.active.id }); W.active = null; idle(); }
     return;
   }
   if (hours && moving) {                                                // time to drift back
@@ -103,13 +115,30 @@ function check(pt, ms) {
       return;
     }
   }
-  if (!moving || ms - W.last < RULES.gap) return;
+  if (W.guide && lead(pt, a, b, moving, ms)) return;
+  if (!moving || !W.guide && ms - W.last < RULES.gap) return;
   const c = choose(places, W.seen, a, b, ms);
   if (!c) return;
-  W.last = ms; W.active = c.p; W.seen.add(c.p.id); W.rating = null;
+  W.guide = false; W.target = null; W.last = ms; W.active = c.p; W.seen.add(c.p.id); W.rating = null;
   W.log.push({ t: ms, e: 'touch', id: c.p.id, side: c.side, m: Math.round(c.m) });
   touch(c.side); say(c.side === 'ahead' ? 'Something ahead' : `Something on your ${c.side}`, 'Follow it, or walk on.');
 }
+// Lead towards the nearest place that makes sense now. Straight line, not a route: the streets are yours to choose.
+// Returns false once something is close enough for an ordinary touch.
+function lead(pt, a, b, moving, ms) {
+  const T = W.target && Core.timely(W.target, ms) ? W.target : W.target = nearest(places, W.seen, pt, ms);
+  if (!T) { W.guide = false; say(places.length ? 'Nothing to point to now' : 'No places loaded', places.length ? 'Just walk. Something may open later.' : 'Reopen the app while online.'); return true; }
+  const m = dist(pt, T.xy);
+  if (m <= RULES.arrive) { W.guide = false; W.target = null; W.active = T; W.seen.add(T.id); W.last = ms; check(pt, ms); return true; }
+  if (m <= RULES.notice && moving && side(a, b, T.xy) !== 'behind') return false;
+  const title = W.found.length ? 'Something for you' : 'Your first discovery';
+  if (!moving) { say(title, `About ${far(m)} to the ${compass(pt, T.xy)}. Start walking.`); return true; }
+  const d = turn(a, b, T.xy), s = Math.abs(d) < 50 ? 'ahead' : d < 0 ? 'left' : 'right';
+  say(title, `About ${far(m)}, ${Math.abs(d) > 135 ? 'behind you' : s === 'ahead' ? 'ahead' : 'to your ' + s}.`);
+  if (W.led === -Infinity || s !== 'ahead' && ms - W.led > 75e3) { W.led = ms; touch(s); W.log.push({ t: ms, e: 'lead', id: T.id, side: s, m: Math.round(m) }); }
+  return true;
+}
+$('point').onclick = () => { if (!W?.home) return; W.guide = true; W.target = null; W.led = -Infinity; check(W.trail.at(-1), W.now); };
 const awake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch {} };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && W && !W.sim) awake(); });
 function stop() {
@@ -128,12 +157,12 @@ $('go').onclick = () => {
 };
 $('demo').onclick = () => {
   begin(true);
-  const R = [[39.4763, -0.3801], [39.4770, -0.3799], [39.4776, -0.3793], [39.4776, -0.3786], [39.4785, -0.3785], [39.4795, -0.3778], [39.4797, -0.3790], [39.4797, -0.3796], [39.4783, -0.3797], [39.4778, -0.3803]];
+  const R = [[39.4738, -0.3786], [39.4752, -0.3792], [39.4763, -0.3801], [39.4770, -0.3799], [39.4776, -0.3793], [39.4776, -0.3786], [39.4785, -0.3785], [39.4795, -0.3778], [39.4797, -0.3790], [39.4797, -0.3796], [39.4783, -0.3797], [39.4778, -0.3803]];
   const pts = []; R.forEach((p, i) => { if (!i) return; const q = R[i - 1], n = Math.ceil(dist(xy(...q), xy(...p)) / 8); for (let k = 0; k < n; k++) pts.push([q[0] + (p[0] - q[0]) * k / n, q[1] + (p[1] - q[1]) * k / n]); });
   let i = 0, ms = Date.now();                                            // time runs fast, so the touches fit
   sim = setInterval(() => { if (i >= pts.length) return clearInterval(sim); ms += 60e3; fix(...pts[i++], 8, ms); }, 260);
 };
-$('rate').onclick = e => { const r = e.target.dataset.r; if (!r) return; W.log.push({ t: Date.now(), e: r, id: W.rating }); say('Just walk', ''); };
+$('rate').onclick = e => { const r = e.target.dataset.r; if (!r) return; W.log.push({ t: Date.now(), e: r, id: W.rating }); idle(); };
 $('pk').onclick = () => { $('pocket').hidden = false; };
 let hold; $('pocket').onpointerdown = () => hold = setTimeout(() => $('pocket').hidden = true, 900);
 $('pocket').onpointerup = $('pocket').onpointercancel = () => clearTimeout(hold);
@@ -159,4 +188,9 @@ addEventListener('resize', draw);
 
 fetch('data/places.json').then(r => r.json()).then(l => { places = l.map(p => ({ ...p, xy: xy(...p.at) })); }).catch(() => { $('state').textContent = 'The places could not load. Reopen the page.'; });
 loadStreets();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+  // A new release appears at once, but never interrupts a walk.
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !W) location.reload(); });
+}

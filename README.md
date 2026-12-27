@@ -2,7 +2,7 @@
 
 A way to discover a city without looking at a screen.
 
-You say when you want to be back, put the phone away and wander. When something nearby is worth a look, you feel it: one touch for left, two for right, three for ahead, one long when you are there. If it stays silent, just walk.
+You start anywhere. The phone leads you to a first discovery, in a straight line rather than a route, so the streets are yours to choose. Then you put it away and wander. When something nearby is worth a look, you feel it: one touch for left, two for right, three for ahead, one long when you are there. If it stays silent, just walk.
 
 The map is black on white and starts empty. Streets appear as you walk them, so the map shows what you discovered instead of giving it away. Hold it to see every street; double-tap to see the whole walk.
 
@@ -20,8 +20,16 @@ Any static host over HTTPS works, such as GitHub Pages. Location and vibration n
 - `data/places.json`: the places. One sentence each, when they make sense (`when`) and when they are open (`hours`, Sunday first; 25.5 is 1:30 the next morning; `special` for holidays).
 - `RULES` in `js/core.js`: how close, how often, and how poor the GPS may be before it stays silent.
 
+## Sharing an address with other apps
+
+Every GitHub Pages site of one account shares the same browser storage. This app keeps to its own folder, and all its saved data is named `xplorer-…`. With each release, raise `VERSION` in `sw.js`: the new files are saved together and replace the old ones at the next opening, never during a walk.
+
+## The map
+
+Streets come from OpenStreetMap as plain coordinates. The drawing is the app's own: a few lines of canvas code, with no map library and no map tiles.
+
 ## Privacy
 
-Your position and track stay on the phone. The first time it opens, the app asks OpenStreetMap's Overpass service for the streets of the whole neighbourhood, then keeps them.
+Your position and track stay on the phone. The first time it opens, the app asks OpenStreetMap's Overpass service for the streets of the whole area, then keeps them.
 
 Streets © OpenStreetMap contributors, ODbL. Place positions are approximate; opening hours were checked on 27 December 2026.

@@ -12,7 +12,7 @@
 <body>
 <section id="home">
 <h1>Xplorer</h1>
-<p>Wander through El Carmen. Your phone touches you when something nearby is worth a look. If it stays silent, just walk.</p>
+<p>Start anywhere. Your phone leads you to a first discovery in El Carmen, then leaves you to wander. It touches you when something nearby is worth a look.</p>
 <p id="feel" class="small">One touch: left. Two: right. Three: ahead. One long: you are there.</p>
 <div class="row"><button data-try="left">Left</button><button data-try="right">Right</button><button data-try="ahead">Ahead</button><button data-try="here">Here</button></div>
 <h2>Back here in</h2>
@@ -24,7 +24,7 @@
 </section>
 <section id="walk" hidden>
 <canvas id="map" aria-label="Map of your walk"></canvas>
-<div id="card" aria-live="polite"><h2 id="t"></h2><p id="d"></p><div class="row" id="rate" hidden style="margin:0"><button data-r="good">Good</button><button data-r="noise">Noise</button></div></div>
+<div id="card" aria-live="polite"><h2 id="t"></h2><p id="d"></p><button id="point" hidden>Point me to something</button><div class="row" id="rate" hidden style="margin:0"><button data-r="good">Good</button><button data-r="noise">Noise</button></div></div>
 <div id="bar"><button id="pk">Pocket</button><button id="end">End walk</button></div>
 </section>
 <section id="pocket" hidden><p class="small">Hold to wake</p></section>

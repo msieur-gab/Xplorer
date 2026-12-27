@@ -11,15 +11,23 @@ const Core = (() => {
     maxError: 35       // metres: with worse GPS, stay silent
   };
 
-  // Side of a target seen from someone walking from a to b.
-  function side(a, b, target) {
+  // Degrees to turn towards a target, for someone walking from a to b. Negative is left.
+  function turn(a, b, target) {
     const h = Math.atan2(b[0] - a[0], b[1] - a[1]);
     const t = Math.atan2(target[0] - b[0], target[1] - b[1]);
-    let d = (t - h) * 180 / Math.PI;
-    d = ((d + 540) % 360) - 180;
+    const d = (t - h) * 180 / Math.PI;
+    return ((d + 540) % 360) - 180;
+  }
+  function side(a, b, target) {
+    const d = turn(a, b, target);
     if (Math.abs(d) > 135) return 'behind';
     return Math.abs(d) < 30 ? 'ahead' : d < 0 ? 'left' : 'right';
   }
+
+  const POINTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+  const compass = (a, b) => POINTS[(Math.round(Math.atan2(b[0] - a[0], b[1] - a[1]) * 4 / Math.PI) + 8) % 8];
+  const nearest = (places, seen, pt, ms) => places.filter(p => !seen.has(p.id) && timely(p, ms)).sort((x, y) => dist(pt, x.xy) - dist(pt, y.xy))[0] || null;
+  const far = m => m >= 950 ? `${(m / 1000).toFixed(1)} km` : `${Math.max(10, Math.round(m / (m > 200 ? 50 : 10)) * (m > 200 ? 50 : 10))} m`;
 
   // Opening hours are decimal hours on Valencia time; 25.5 means 1:30 the next morning.
   function local(ms) {
@@ -55,6 +63,6 @@ const Core = (() => {
     }
     return best;
   }
-  return { xy, dist, side, local, timely, choose, snap, RULES };
+  return { xy, dist, turn, side, compass, nearest, far, local, timely, choose, snap, RULES };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

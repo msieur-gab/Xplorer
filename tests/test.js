@@ -16,4 +16,9 @@ T('botijo', '2027-01-01T13:00', false); T('radiocity', '2026-12-29T01:30', true)
 const b = by('valldigna').xy, seen = new Set();
 const c = C.choose(P, seen, [b[0] - 50, b[1] + 1], [b[0] - 35, b[1] + 1], at('2026-12-27T12:00'));
 assert.equal(c.p.id, 'valldigna'); assert.equal(c.side, 'ahead');
+assert.equal(C.compass([0, 0], [10, 10]), 'north-east'); assert.equal(C.compass([0, 0], [-10, 0]), 'west'); assert.equal(C.compass([0, 0], [-1, 10]), 'north');
+assert.equal(C.far(1234), '1.2 km'); assert.equal(C.far(430), '450 m'); assert.equal(C.far(62), '60 m');
+assert.ok(C.nearest(P, new Set(), C.xy(39.4700, -.3760), at('2026-12-27T12:50')));
+const fs = require('fs'), files = fs.readFileSync(__dirname + '/../sw.js', 'utf8').match(/FILES = \[(.*?)\]/)[1].match(/'[^']+'/g).map(f => f.slice(1, -1));
+files.forEach(f => assert.ok(fs.existsSync(__dirname + '/../' + f), f));
 console.log('all good');
