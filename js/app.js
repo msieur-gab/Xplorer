@@ -7,7 +7,6 @@ let places = [], segs = [], met = new Set(), hours = 2, W = null, whole = false,
 const touch = k => navigator.vibrate?.(TOUCH[k]);
 const show = id => ['home', 'walk', 'sum'].forEach(s => $(s).hidden = s !== id);
 const say = (t, d = '', rate = false) => { $('t').textContent = t; $('d').textContent = d; $('d').hidden = !d; $('rate').hidden = !rate; $('point').hidden = $('stay').hidden = true; draw(); };
-const idle = () => { say('Just walk'); $('point').hidden = false; };
 
 // ---- streets: shipped with the app
 function cut(ways) {
@@ -93,7 +92,7 @@ function point(e) {
   if (!W?.home || !$('pocket').hidden || Date.now() - drawnAt < 200) return;
   if (!W.sim && Date.now() - W.lastFix > 12e3) W.moving = false;
   drawnAt = Date.now();
-  if (W.goal && !W.moving) guide(W.goal, W.title, W.trail.at(-1), false, W.now); else turnMap() && draw();
+  if (W.lead && !W.moving) guide(W.goal, W.title, W.trail.at(-1), false, W.now); else turnMap() && draw();
 }
 addEventListener('deviceorientationabsolute', point);
 $('try').onclick = () => {
@@ -111,7 +110,7 @@ const draw = () => { if (!W) return; turnMap(); paint($('map'), whole, false, W,
 
 // ---- walking
 function begin(isSim) {
-  W = { t0: 0, home: null, trail: [], found: [], seen: new Set(), last: -Infinity, active: null, homing: false, guide: true, target: null, rot: 0, goal: null, route: null, along: 0, tried: -Infinity, told: null, lined: false, moving: false, title: '', log: [], sim: isSim, way: null, paused: 0, near: null, pinned: false };
+  W = { t0: 0, home: null, trail: [], found: [], seen: new Set(), last: -Infinity, active: null, late: false, lead: null, offer: null, met: 0, side: '', rating: null, rot: 0, goal: null, route: null, along: 0, tried: -Infinity, told: null, lined: false, moving: false, title: '', log: [], sim: isSim, way: null, paused: 0, near: null };
   met = new Set(); view = { span: 240, x: 0, y: 0 }; show('walk'); say('Finding you…', 'This works best under open sky.');
 }
 function fix(lat, lon, err, ms) {
@@ -132,41 +131,58 @@ function check(pt, ms) {
   W.now = ms; keep();
   if (W.paused) return;
   const [a, b] = W.way, moving = W.moving = dist(a, b) > 5 && ms - W.lastFix < 12e3;
-  if (W.active) {
-    if (dist(pt, W.active.xy) <= (W.active.r ?? RULES.arrive)) {
-      const p = W.active; W.active = null; W.pinned = false; W.found.push({ ...p, t: ms }); W.log.push({ t: ms, e: 'found', id: p.id });
-      touch('here'); W.rating = p.id; return say(p.name, p.text, true);
-    }
-    if (ms - W.last > RULES.letGo) { W.log.push({ t: ms, e: 'let go', id: W.active.id }); W.active = null; idle(); }
-    return;
-  }
-  if (hours) {                                                // time to drift back
+  if (W.lead) return follow(pt, moving, ms);
+  if (hours && !W.late) {                                               // time to drift back: said once, never insisted on
     const need = dist(pt, W.home) * 1.4 / 70 + 5, left = hours * 60 - (ms - W.t0) / 60e3;
-    if (W.homing || left < need && dist(pt, W.home) > 40) {
-      if (!W.homing) { W.homing = true; free(); touch('back'); W.log.push({ t: ms, e: 'home' }); }
-      if (dist(pt, W.home) > 25) return guide(W.home, 'Time to drift back', pt, moving, ms);
-      W.homing = false; hours = 0; free(); touch('here'); return say('Back where you began', 'End the walk, or go on.');
+    if (left < need && dist(pt, W.home) > 40) { W.late = true; W.active = null; touch('back'); W.log.push({ t: ms, e: 'home' }); }
+  }
+  if (W.active) {
+    const m = dist(pt, W.active.xy);
+    if (m <= (W.active.r ?? RULES.arrive)) return arrive(W.active, ms);
+    if (m < W.met - 18) return take(W.active, false);                   // your steps said yes
+    if (m > W.met + 30 || ms - W.last > RULES.letGo) { W.log.push({ t: ms, e: 'let go', id: W.active.id }); W.active = null; }
+  } else if (moving && !W.late && ms - W.last >= RULES.gap) {
+    const c = choose(places, W.seen, a, b, ms);
+    if (c) {
+      W.last = ms; W.active = c.p; W.met = c.m; W.side = c.side; W.seen.add(c.p.id); W.rating = null;
+      W.log.push({ t: ms, e: 'touch', id: c.p.id, side: c.side, m: Math.round(c.m) }); touch(c.side);
     }
   }
-  if (W.guide) return lead(pt, a, b, moving, ms);
-  const c = moving && ms - W.last >= RULES.gap ? choose(places, W.seen, a, b, ms) : null;
-  if (!c) return;
-  free(); W.last = ms; W.active = c.p; W.seen.add(c.p.id); W.rating = null;
-  W.log.push({ t: ms, e: 'touch', id: c.p.id, side: c.side, m: Math.round(c.m) });
-  touch(c.side); say(c.side === 'ahead' ? 'Something ahead' : `Something on your ${c.side}`, 'Follow it, or walk on.');
+  if (!W.rating) idle();
 }
-// Lead to the nearest place that makes sense now, street by street.
-function lead(pt, a, b, moving, ms) {
-  // Keep one destination, unless the walk has clearly gone towards something else.
-  const N = nearest(places, W.seen, pt, ms), same = W.target && (W.pinned || Core.timely(W.target, ms) && N && dist(pt, N.xy) > dist(pt, W.target.xy) * 0.6);
-  const T = same ? W.target : W.target = N;
-  if (!T) { free(); say(places.length ? 'Nothing to point to now' : 'No places loaded', places.length ? 'Just walk. Something may open later.' : 'Reopen the app while online.'); return; }
-  if (dist(pt, T.xy) <= (T.r ?? RULES.arrive)) { free(); W.active = T; W.seen.add(T.id); W.last = ms; return check(pt, ms); }
-  guide(T.xy, W.pinned ? T.name : W.found.length ? 'Something for you' : 'Your first discovery', pt, moving, ms);
+// Wandering: what is around, without names, and how far. Nothing to follow.
+function idle() {
+  const pt = W.trail.at(-1), all = places.filter(p => !W.found.some(f => f.id === p.id) && Core.timely(p, W.now)).map(p => ({ p, m: dist(pt, p.xy) })).sort((x, y) => x.m - y.m);
+  W.near = all.filter(o => o.m <= RULES.sense).slice(0, 3).map(o => o.p); W.rating = null;
+  const n = all[0]; W.offer = W.late ? 'home' : W.active ?? n?.p ?? null;
+  if (W.late) say('Time to drift back', `Your start is ${far(dist(pt, W.home))} to the ${compass(pt, W.home)}.`);
+  else if (W.active) say(W.side === 'ahead' ? 'Something ahead' : `Something on your ${W.side}`, `${far(dist(pt, W.active.xy))}. Walk towards it, or walk on.`);
+  else if (W.near.length) say(`Something, ${far(n.m)}`, W.near.length > 1 ? `${W.near.length} discoveries around you.` : 'One discovery around you.');
+  else say('Just walk', n ? `Nearest discovery: ${far(n.m)} to the ${compass(pt, n.p.xy)}.` : places.length ? 'Nothing is open around here now.' : 'The places did not load. Reopen the app while online.');
+  $('point').hidden = !W.offer; $('point').textContent = W.late ? 'Take me back' : 'Take me there';
 }
-const free = () => { W.guide = W.pinned = false; W.target = W.goal = W.route = null; W.lined = false; };
+function arrive(p, ms) {
+  drop(); W.active = null; W.near = null; W.last = Math.max(W.last, ms - RULES.gap / 2); W.seen.add(p.id); W.found.push({ ...p, t: ms }); W.log.push({ t: ms, e: 'found', id: p.id });
+  touch('here'); W.rating = p.id; say(p.name, p.text, true);
+}
+// Being led: only after a yes, by your steps or by a tap. Turn away and it lets go, without a word.
+function take(p, asked) {
+  W.active = null; W.rating = null; W.goal = W.route = null; W.lead = { p, asked, best: Infinity }; W.near = p ? [p] : null; if (p) W.seen.add(p.id);
+  W.log.push({ t: W.now, e: asked ? 'asked' : 'followed', id: p?.id ?? 'home' }); check(W.trail.at(-1), W.now);
+}
+const drop = () => { W.lead = W.goal = W.route = null; W.lined = false; };
+function follow(pt, moving, ms) {
+  const { p, asked } = W.lead, goal = p ? p.xy : W.home;
+  if (dist(pt, goal) <= (p ? p.r ?? RULES.arrive : 25)) {
+    if (p) return arrive(p, ms);
+    drop(); W.late = false; hours = 0; touch('here'); W.rating = 'home'; return say('Back where you began', 'End the walk, or go on.');
+  }
+  const go = guide(goal, p ? (W.lead.named ? p.name : 'Something for you') : 'Back to your start', pt, moving, ms);
+  W.lead.best = Math.min(W.lead.best, go);
+  if (go > W.lead.best + (asked ? 90 : 35)) { W.log.push({ t: ms, e: 'let go', id: p?.id ?? 'home' }); drop(); if (p) W.last = ms; idle(); }
+}
 
-// Steps to a point: the next turn on screen, a touch just before it, two long ones when going the wrong way.
+// Steps to a point: the next turn on screen, and a touch just before it. Returns the metres left.
 let net = null;
 function guide(goal, title, pt, moving, ms) {
   if (W.goal !== goal) { W.goal = goal; W.route = null; W.tried = -Infinity; }
@@ -184,28 +200,25 @@ function guide(goal, title, pt, moving, ms) {
   const go = R ? R.length - at.s : dist(pt, goal), left = `${far(go)} to go.`;
   const off = face === null ? null : Route.diff(face, way);
   if (!moving) {                                                        // standing: face the right way first
-    if (off === null) return say(title, `Set off ${compass([0, 0], [Math.sin(way * Math.PI / 180), Math.cos(way * Math.PI / 180)])}. ${left}`);
+    if (off === null) { say(title, `Set off ${compass([0, 0], [Math.sin(way * Math.PI / 180), Math.cos(way * Math.PI / 180)])}. ${left}`); return go; }
     const ok = Math.abs(off) < (W.lined ? 35 : 22);
     if (ok && !W.lined) navigator.vibrate?.(60);
     W.lined = ok;
-    return say(title, ok ? `You are facing the right way. ${left}` : `${Math.abs(off) > 140 ? 'Turn around' : off < 0 ? 'Turn to your left' : 'Turn to your right'}. ${left}`);
+    say(title, ok ? `You are facing the right way. ${left}` : `${Math.abs(off) > 140 ? 'Turn around' : off < 0 ? 'Turn to your left' : 'Turn to your right'}. ${left}`); return go;
   }
   W.lined = false;
-  if (Math.abs(off) > 120) {
-    if (W.told !== 'back' || ms - W.toldAt > 40e3) { W.told = 'back'; W.toldAt = ms; touch('back'); W.log.push({ t: ms, e: 'wrong way' }); }
-    return say(title, `Turn around. ${left}`);
-  }
-  if (W.told === 'back') W.told = null;
-  if (!R) return say(title, `${Math.abs(off) < 40 ? 'Straight on' : off < 0 ? 'Bear left' : 'Bear right'}. ${left}`);
+  if (Math.abs(off) > 120) { say(title, `It is behind you. ${left}`); return go; }
+  if (!R) { say(title, `${Math.abs(off) < 40 ? 'Straight on' : off < 0 ? 'Bear left' : 'Bear right'}. ${left}`); return go; }
   const T = R.turns.find(t => t.s > at.s + 1), m = T ? T.s - at.s : Infinity, s = T && (T.d < 0 ? 'left' : 'right');
   if (m <= 24 && W.told !== T) { W.told = T; touch(s); W.log.push({ t: ms, e: 'turn', side: s }); }
   say(title, T && m <= 24 ? `Turn ${s} now. ${left}` : T && m < 150 ? `In ${far(m)}, turn ${s}. ${left}` : `Straight on. ${left}`);
+  return go;
 }
 
 // ---- staying: nothing touches you, the clock waits, and you can see what else is close
 function stay() {
   if (!W?.home || W.paused) return go();
-  W.paused = Date.now(); free(); const pt = W.trail.at(-1);
+  W.paused = Date.now(); drop(); W.active = null; const pt = W.trail.at(-1);
   W.near = places.filter(p => !W.found.some(f => f.id === p.id) && Core.timely(p, W.now)).map(p => ({ ...p, m: dist(pt, p.xy) })).filter(p => p.m < 230).sort((a, b) => a.m - b.m).slice(0, 3);
   $('pause').textContent = 'Walk on'; $('t').textContent = here()?.name ?? 'Paused'; $('d').hidden = false;
   $('d').textContent = W.near.length ? 'Take your time. Also close by:' : 'Take your time. Nothing else is open close by.';
@@ -216,7 +229,7 @@ function stay() {
 function go(p) {
   if (!W?.paused) return;
   const d = Date.now() - W.paused; W.t0 += W.sim ? 0 : d; W.last += W.sim ? 0 : d; W.paused = 0; W.near = null; $('pause').textContent = 'Pause'; idle();
-  if (p) { W.guide = W.pinned = true; W.target = places.find(q => q.id === p.id); W.seen.add(p.id); check(W.trail.at(-1), W.now); }
+  if (p) { take(places.find(q => q.id === p.id), true); if (W.lead) { W.lead.named = true; check(W.trail.at(-1), W.now); } }
 }
 $('pause').onclick = stay; $('linger').onclick = stay;
 // The place you are at, if any: a picture belongs to it. Otherwise it marks a find of your own.
@@ -268,16 +281,16 @@ const slim = w => ({ t0: w.t0, home: r1(w.home), trail: w.trail.map(r1), found: 
 let kept = 0;
 function keep(now) {
   if (!W?.home || W.sim || !now && Date.now() - kept < 5000) return; kept = Date.now();
-  write(LIVE, { ...slim(W), seen: [...W.seen], hours, log: W.log, at: Date.now(), guide: W.guide });
+  write(LIVE, { ...slim(W), seen: [...W.seen], hours, log: W.log, at: Date.now(), late: W.late });
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) keep(true); });
 function resume() {
   const s = read(LIVE); if (!s) return; begin(false);
-  Object.assign(W, { t0: s.t0, home: s.home, trail: s.trail, found: s.found, seen: new Set(s.seen), log: s.log, guide: s.guide, lastFix: Date.now(), now: Date.now(), way: [s.trail.at(-1), s.trail.at(-1)] });
-  hours = s.hours; W.trail.forEach(reveal); s.guide ? say('Welcome back', 'Finding you again…') : idle(); listen();
+  Object.assign(W, { t0: s.t0, home: s.home, trail: s.trail, found: s.found, seen: new Set(s.seen), log: s.log, late: !!s.late, lastFix: Date.now(), now: Date.now(), way: [s.trail.at(-1), s.trail.at(-1)] });
+  hours = s.hours; W.trail.forEach(reveal); idle(); listen();
 }
 
-$('point').onclick = () => { if (!W?.home) return; W.guide = true; W.target = null; check(W.trail.at(-1), W.now); };
+$('point').onclick = () => { if (W?.home && W.offer) take(W.offer === 'home' ? null : W.offer, true); };
 const awake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch {} };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && W && !W.sim) awake(); });
 function stop() {

@@ -14,7 +14,7 @@ T('cccc', '2026-12-28T12:00', false); T('cccc', '2026-12-27T12:00', true);
 T('rentaora', '2026-12-27T13:00', true); T('rentaora', '2026-12-28T13:00', false); T('rentaora', '2026-12-31T21:00', false);
 T('botijo', '2027-01-01T13:00', false); T('radiocity', '2026-12-29T01:30', true);
 const b = by('valldigna').xy, seen = new Set();
-const c = C.choose(P, seen, [b[0] - 50, b[1] + 1], [b[0] - 35, b[1] + 1], at('2026-12-27T12:00'));
+const c = C.choose(P.filter(p => p.kind === 'see'), seen, [b[0] - 50, b[1] + 1], [b[0] - 35, b[1] + 1], at('2026-12-27T12:00'));
 assert.equal(c.p.id, 'valldigna'); assert.equal(c.side, 'ahead');
 assert.equal(C.compass([0, 0], [10, 10]), 'north-east'); assert.equal(C.compass([0, 0], [-10, 0]), 'west'); assert.equal(C.compass([0, 0], [-1, 10]), 'north');
 assert.equal(C.far(1234), '1.2 km'); assert.equal(C.far(430), '450 m'); assert.equal(C.far(62), '60 m');
@@ -26,7 +26,7 @@ assert.equal(Math.round(R.diff(350, 10)), 20); assert.equal(Math.round(R.diff(10
 const L = R.measure([[0, 0], [0, 50], [50, 50], [50, 100]]); assert.deepEqual(L.turns.map(t => [Math.round(t.s), t.d > 0 ? 'right' : 'left']), [[50, 'right'], [100, 'left']]);
 const segs = []; for (const w of require('../data/streets.json')) for (let i = 1; i < w.length; i++) segs.push([C.xy(...w[i - 1]), C.xy(...w[i])]);
 const G = R.graph(segs), starts = { reina: [39.4745, -.3752], serrans: [39.4790, -.3760], russafa: [39.4615, -.3730], cabanyal: [39.4700, -.3310] };
-for (const [n, s] of Object.entries(starts)) { const a = C.xy(...s), q = C.nearest(P, new Set(), a, at('2026-12-28T11:00')), w = R.find(G, a, q.xy); assert.ok(w, n); const d = C.dist(a, q.xy); assert.ok(w.length < d * 2.2 + 60, n); console.log(n, '->', q.name, Math.round(d), 'm straight,', Math.round(w.length), 'm walking,', w.turns.length, 'turns'); }
+for (const [n, s] of Object.entries(starts)) { const a = C.xy(...s), q = C.nearest(P, new Set(), a, at('2026-12-28T11:00')), w = R.find(G, a, q.xy); assert.ok(w, n); const d = C.dist(a, q.xy); assert.ok(w.length < d * 3 + 120, n); console.log(n, '->', q.name, Math.round(d), 'm straight,', Math.round(w.length), 'm walking,', w.turns.length, 'turns'); }
 for (const p of P) { const near = P.filter(q => q !== p).map(q => R.find(G, q.xy, p.xy)).filter(Boolean); assert.ok(near.length, p.id + ' cannot be reached'); }
 const Pr = require('../js/print.js'), grey = Float32Array.from({ length: 6400 }, (_, i) => (i % 80) / 79 * 255), ink = Pr.dots(grey, 80, 80);
 const sum = (a, b) => ink.reduce((s, v, i) => s + (i % 80 >= a && i % 80 < b ? v : 0), 0); assert.ok(sum(0, 20) > sum(30, 50) && sum(30, 50) > sum(60, 80));

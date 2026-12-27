@@ -5,10 +5,11 @@ const Core = (() => {
   const geo = p => [LAT0 + p[1] / KY, p[0] / KX - 0.3795];
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const RULES = {
-    notice: 60,        // metres: how close before a touch
+    sense: 200,        // metres: how close before it appears on the map, without a name
+    notice: 70,        // metres: how close before a touch
     arrive: 18,        // metres: how close counts as being there
     gap: 12 * 60e3,    // at most five touches an hour
-    letGo: 6 * 60e3,   // an ignored suggestion is dropped after this
+    letGo: 4 * 60e3,   // an ignored invitation is dropped after this
     maxError: 35       // metres: with worse GPS, stay silent
   };
 

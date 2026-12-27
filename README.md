@@ -2,7 +2,9 @@
 
 A way to discover a city without looking at a screen.
 
-You start anywhere. The phone guides your steps to a first discovery, street by street: hold it flat, and what is ahead of you is at the top of the map. Then you put it away and wander. When something nearby is worth a look, you feel it: one touch for left, two for right, three for ahead, one long when you are there, two long to turn back. If it stays silent, just walk.
+You take any street you like. The app never plans a route. Within 200 metres, a discovery appears on the map as an empty circle, with its distance but no name. Within 70 metres you feel it: one touch for left, two for right, three for ahead. Walk towards it and the phone leads you through the last streets, with a long touch when you are there. Walk on and it goes quiet. If you want to be led from further away, tap **Take me there**.
+
+If you gave a time to be back, two long touches say when to drift home. Once.
 
 The map is black on white and starts empty. Streets appear as you walk them, so the map shows what you discovered instead of giving it away. Tap it to see the neighbourhood, pinch and drag to look around, hold it to see every street.
 
