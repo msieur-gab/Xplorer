@@ -69,7 +69,7 @@ function paint(cv, all, fit, W, met, pick) {
   c.fillStyle = INK;
   W.found.forEach(p => { c.fillStyle = PAPER; c.beginPath(); c.arc(...P(p.xy), 8, 0, 7); c.fill(); c.fillStyle = INK; c.beginPath(); c.arc(...P(p.xy), 5.5, 0, 7); c.fill(); if (p === pick) { c.lineWidth = 3; c.beginPath(); c.arc(...P(p.xy), 15, 0, 7); c.stroke(); } });
   if (led && W.goal) { const g = P(W.goal); for (const [n, ink] of [[17, PAPER], [14, INK], [9, PAPER], [5, INK]]) { c.fillStyle = ink; c.beginPath(); c.arc(...g, n, 0, 7); c.fill(); } c.fillStyle = INK; }
-  else if (!fit) W.near?.forEach(p => { c.fillStyle = PAPER; c.lineWidth = 2.5; c.beginPath(); c.arc(...P(p.xy), 6, 0, 7); c.fill(); c.stroke(); c.fillStyle = INK; });
+  if (!fit && (!led || W.lead.p?.gate)) W.near?.forEach(p => { c.fillStyle = PAPER; c.lineWidth = 2.5; c.beginPath(); c.arc(...P(p.xy), 6, 0, 7); c.fill(); c.stroke(); c.fillStyle = INK; });
   const face = facing();
   if (cv === $('map') && face !== null) {                                // where you are facing
     const [x, y] = P(tr.at(-1)), t = (face - (fit ? 0 : W.rot)) * Math.PI / 180;
@@ -126,9 +126,35 @@ function frame() {
 }
 const draw = () => { if (!W) return; turnMap(); frame(); paint($('map'), whole, false, W, met); marks(); };
 
+// ---- where to: a barrio gives you a direction, not a route. Everything on the way still counts.
+let area = null, spotAt = null;
+const open4 = (k, ms) => places.filter(p => p.area === k && Core.timely(p, ms) && !W?.found.some(f => f.id === p.id));
+const things = n => n === 1 ? '1 discovery' : `${n || 'No'} discoveries`;
+// Its nearest open discovery is the way in; being close to that counts as being in the barrio.
+function gate(k, pt, ms) {
+  const l = open4(k, ms), p = (l.length ? l : places.filter(p => p.area === k)).sort((a, b) => dist(a.xy, pt) - dist(b.xy, pt))[0];
+  return p && { id: 'area-' + k, gate: k, name: Core.AREAS[k], text: '', xy: p.xy, r: 120 };
+}
+const inside = (k, pt) => places.some(p => p.area === k && dist(p.xy, pt) < 200);
+function chips(box, now, pick, any) {
+  box.replaceChildren(...[...any ? [[null, 'Anywhere']] : [], ...Object.entries(Core.AREAS)].filter(([k]) => any || k !== now).map(([k, t]) => {
+    const b = document.createElement('button'); b.textContent = t; b.classList.toggle('on', any && k === now); b.onclick = () => pick(k); return b;
+  }));
+}
+function whereTo() {
+  chips($('areas'), area, k => { area = k; whereTo(); }, true);
+  if (!area) return $('where').textContent = 'Start where you are, and see what comes.';
+  const now = Date.now(), n = `${things(open4(area, now).length)} open now.`, g = spotAt && gate(area, spotAt, now), m = g && dist(spotAt, g.xy);
+  $('where').textContent = !g ? n : inside(area, spotAt) ? `You are there. ${n}` : `${far(m)} to the ${compass(spotAt, g.xy)}. ${n}${m > 2500 ? ' Far on foot: ride there first.' : ''}`;
+}
+// Your position is only read here if you already allowed it; nothing pops up.
+function locate() {
+  whereTo(); navigator.permissions?.query({ name: 'geolocation' }).then(s => s.state === 'granted' && navigator.geolocation.getCurrentPosition(p => { spotAt = xy(p.coords.latitude, p.coords.longitude); whereTo(); }, () => {}, { maximumAge: 60e3, timeout: 20000 })).catch(() => {});
+}
+
 // ---- walking
 function begin(isSim) {
-  W = { t0: 0, home: null, trail: [], found: [], seen: new Set(), last: -Infinity, active: null, late: false, lead: null, offer: null, met: 0, side: '', rating: null, rot: 0, goal: null, route: null, along: 0, tried: -Infinity, told: null, lined: false, moving: false, title: '', log: [], sim: isSim, way: null, paused: 0, near: null };
+  W = { t0: 0, home: null, trail: [], found: [], seen: new Set(), last: -Infinity, active: null, late: false, lead: null, offer: null, met: 0, side: '', rating: null, rot: 0, goal: null, route: null, along: 0, tried: -Infinity, told: null, lined: false, moving: false, area, until: 0, title: '', log: [], sim: isSim, way: null, paused: 0, near: null };
   met = new Set(); view = { span: 240, x: 0, y: 0 }; show('walk'); say('Finding you…', 'This works best under open sky.');
 }
 function fix(lat, lon, err, ms) {
@@ -168,20 +194,26 @@ function check(pt, ms) {
       W.log.push({ t: ms, e: 'touch', id: c.p.id, side: c.side, m: Math.round(c.m) }); touch(c.side);
     }
   }
-  if (!W.rating) idle();
+  if (!W.rating || W.until && ms > W.until) { W.until = 0; idle(); }
 }
 // Wandering: what is around, without names, and how far. Nothing to follow.
 function idle() {
   const pt = W.trail.at(-1), all = places.filter(p => !W.found.some(f => f.id === p.id) && Core.timely(p, W.now)).map(p => ({ p, m: dist(pt, p.xy) })).sort((x, y) => x.m - y.m);
   W.near = all.filter(o => o.m <= RULES.sense).slice(0, 3).map(o => o.p); W.rating = null;
-  const n = all[0]; W.offer = W.late ? 'home' : W.active ?? n?.p ?? null;
+  const away = !W.late && W.area && !inside(W.area, pt) && gate(W.area, pt, W.now);
+  const n = away ? all[0] : all.find(o => o.p.area === W.area) ?? all[0]; W.offer = W.late ? 'home' : W.active ?? (away || n?.p) ?? null;
   const offer = !W.offer ? '' : W.late ? 'Take me back' : 'Take me there';
   if (W.late) say('Time to drift back', `Your start is ${far(dist(pt, W.home))} to the ${compass(pt, W.home)}.`, false, offer);
   else if (W.active) say(W.side === 'ahead' ? 'Something ahead' : `Something on your ${W.side}`, `${far(dist(pt, W.active.xy))}. Walk towards it, or walk on.`, false, offer);
-  else if (W.near.length) say(`Something, ${far(n.m)}`, W.near.length > 1 ? `${W.near.length} discoveries around you.` : 'One discovery around you.', false, offer);
+  else if (away) say(`${away.name}, ${far(dist(pt, away.xy))}`, `To the ${compass(pt, away.xy)}. ${W.near.length ? things(W.near.length) + ' around you on the way.' : 'Any street will do.'}`, false, offer);
+  else if (W.near.length) say(`Something, ${far(all[0].m)}`, W.near.length > 1 ? `${W.near.length} discoveries around you.` : 'One discovery around you.', false, offer);
   else say('Just walk', n ? `Nearest discovery: ${far(n.m)} to the ${compass(pt, n.p.xy)}.` : places.length ? 'Nothing is open around here now.' : 'The places did not load. Reopen the app while online.', false, offer);
 }
 function arrive(p, ms) {
+  if (p.gate) {
+    drop(); W.near = null; W.log.push({ t: ms, e: 'in', id: p.id }); touch('here'); W.rating = 'area'; W.until = ms + 45e3;
+    return say(`You are in ${p.name}`, `${things(open4(p.gate, ms).length)} open now. Take any street.`);
+  }
   drop(); W.active = null; W.near = null; W.last = Math.max(W.last, ms - RULES.gap / 2); W.seen.add(p.id); W.found.push({ ...p, t: ms }); W.log.push({ t: ms, e: 'found', id: p.id });
   touch('here'); W.rating = p.id; say(p.name, p.text, true);
 }
@@ -193,6 +225,7 @@ function take(p, asked) {
 const drop = () => { W.lead = W.goal = W.route = null; W.lined = false; };
 function follow(pt, moving, ms) {
   const { p, asked } = W.lead, goal = p ? p.xy : W.home;
+  if (p?.gate) W.near = places.filter(q => Core.timely(q, ms) && !W.found.some(f => f.id === q.id) && dist(pt, q.xy) <= RULES.sense).slice(0, 4);   // what you pass on the way
   const m = dist(pt, goal), end = W.goal === goal && W.route && W.route.length - W.along < 10 && m < 45;  // the way is walked: that is it, even if the pin is behind a wall
   if (end || m <= (p ? p.r ?? RULES.arrive : 25)) {
     if (p) return arrive(p, ms);
@@ -248,6 +281,7 @@ function stay() {
   $('d').textContent = W.near.length ? 'Take your time. Also close by:' : 'Take your time. Nothing else is open close by.';
   $('rate').hidden = $('point').hidden = true; $('stay').hidden = false;
   $('near').replaceChildren(...W.near.map(p => { const b = document.createElement('button'), s = document.createElement('small'); b.textContent = p.name; s.textContent = ` ${far(p.m)}. ${p.text}`; b.append(s); b.onclick = () => go(p); return b; }));
+  chips($('others'), W.area, k => { W.held = null; W.area = k; W.log.push({ t: Date.now(), e: 'area', id: k }); go(); }, false);
   draw();
 }
 function go(p) {
@@ -327,14 +361,14 @@ const slim = w => ({ t0: w.t0, home: r1(w.home), trail: w.trail.map(r1), found: 
 let kept = 0;
 function keep(now) {
   if (!W?.home || W.sim || !now && Date.now() - kept < 5000) return; kept = Date.now();
-  write(LIVE, { ...slim(W), seen: [...W.seen], hours, log: W.log, at: Date.now(), late: W.late, lead: (W.lead ?? W.held) && { id: (W.lead ?? W.held).p?.id ?? null, asked: (W.lead ?? W.held).asked } });
+  write(LIVE, { ...slim(W), seen: [...W.seen], hours, log: W.log, at: Date.now(), late: W.late, area: W.area, lead: (W.lead ?? W.held) && { id: (W.lead ?? W.held).p?.id ?? null, asked: (W.lead ?? W.held).asked } });
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) keep(true); });
 function resume() {
   const s = read(LIVE); if (!s) return; begin(false);
-  Object.assign(W, { t0: s.t0, home: s.home, trail: s.trail, found: s.found, seen: new Set(s.seen), log: s.log, late: !!s.late, lastFix: Date.now(), now: Date.now(), way: [s.trail.at(-1), s.trail.at(-1)] });
+  Object.assign(W, { t0: s.t0, home: s.home, trail: s.trail, found: s.found, seen: new Set(s.seen), log: s.log, late: !!s.late, area: s.area ?? null, lastFix: Date.now(), now: Date.now(), way: [s.trail.at(-1), s.trail.at(-1)] });
   hours = s.hours; W.trail.forEach(reveal); W.log.push({ t: Date.now(), e: 'resumed' });
-  const p = s.lead?.id && places.find(q => q.id === s.lead.id); if (s.lead && (p || s.lead.id === null)) take(p || null, s.lead.asked); else idle(); listen();
+  const p = s.lead?.id && (places.find(q => q.id === s.lead.id) ?? (s.lead.id.startsWith('area-') ? gate(s.lead.id.slice(5), W.trail.at(-1), W.now) : null)); if (s.lead && (p || s.lead.id === null)) take(p || null, s.lead.asked); else idle(); listen();
 }
 
 $('point').onclick = () => {
@@ -361,7 +395,7 @@ function listen() {
     { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
 }
 $('demo').onclick = () => {
-  begin(true);
+  begin(true); W.area = null;
   const at = xy(39.4752, -0.3757), first = nearest(places, new Set(), at, Date.now());      // from Plaça de la Reina
   const stops = [at, ...first ? [first.xy] : [], ...['valldigna', 'cccc', 'gats', 'julieta'].filter(k => k !== first?.id).map(k => places.find(p => p.id === k).xy)], pts = [];
   net ??= Route.graph(segs);
@@ -470,7 +504,7 @@ $('save').onclick = () => {
   a.href = URL.createObjectURL(new Blob([JSON.stringify({ rules: RULES, log: W.log.map(l => ({ ...l, t: new Date(l.t).toISOString() })) }, null, 1)], { type: 'application/json' }));
   a.download = 'xplorer-walk.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
-$('again').onclick = () => { if (W?.sim) W.found.forEach(p => p.prints?.forEach(Print.drop)); W = null; open = null; show('home'); shelf(); update(false); };
+$('again').onclick = () => { if (W?.sim) W.found.forEach(p => p.prints?.forEach(Print.drop)); W = null; open = null; show('home'); shelf(); locate(); update(false); };
 // ---- light or dark: your choice is remembered. Prints stay on white paper either way.
 function tint(dark) {
   document.documentElement.toggleAttribute('data-dark', dark); $('dark').setAttribute('aria-checked', dark);
@@ -481,7 +515,7 @@ tint(!!read('xplorer-dark'));
 new ResizeObserver(() => draw()).observe($('sight'));                 // whatever changes its size, the map is redrawn, never stretched
 addEventListener('resize', () => { draw(); open && look(open.pick); });
 
-fetch('data/places.json').then(r => r.json()).then(l => { places = l.map(p => ({ ...p, xy: xy(...p.at) })); }).catch(() => { $('state').textContent = 'The places could not load. Reopen the page.'; });
+fetch('data/places.json').then(r => r.json()).then(l => { places = l.map(p => ({ ...p, xy: xy(...p.at) })); locate(); }).catch(() => { $('state').textContent = 'The places could not load. Reopen the page.'; });
 loadStreets(); shelf();
 // ---- version: new ones are saved quietly in the background. The page never reloads unless asked.
 const V = self.XPLORER_RELEASE, note = (t = '') => { $('v').textContent = `Version ${V}${t && '. ' + t}`; };

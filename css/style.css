@@ -53,3 +53,4 @@ li{padding:4px 0}
 #dark i{width:52px;height:30px;border:2px solid var(--ink);border-radius:15px;display:block;padding:4px}
 #dark i::after{content:'';box-sizing:border-box;display:block;width:18px;height:18px;border-radius:50%;border:2px solid var(--ink)}
 #dark[aria-checked=true] i::after{background:var(--ink);margin-left:22px}
+.areas button{flex:1 1 auto;min-height:48px;padding:0 12px}#where{min-height:3em}#stay .areas{margin:0}#stay p{margin:12px 0 8px}

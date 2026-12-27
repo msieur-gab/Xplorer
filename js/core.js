@@ -4,6 +4,8 @@ const Core = (() => {
   const xy = (lat, lon) => [(lon + 0.3795) * KX, (lat - LAT0) * KY];
   const geo = p => [LAT0 + p[1] / KY, p[0] / KX - 0.3795];
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  // Barrios to choose from. A place says which one it is in.
+  const AREAS = { carmen: 'El Carmen', centre: 'Cathedral and market', parterre: 'Parterre', russafa: 'Ruzafa', cabanyal: 'El Cabanyal' };
   const RULES = {
     sense: 200,        // metres: how close before it appears on the map, without a name
     notice: 70,        // metres: how close before a touch
@@ -65,6 +67,6 @@ const Core = (() => {
     }
     return best;
   }
-  return { xy, geo, dist, turn, side, compass, nearest, far, local, timely, choose, snap, RULES };
+  return { xy, geo, dist, turn, side, compass, nearest, far, local, timely, choose, snap, RULES, AREAS };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
