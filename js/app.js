@@ -44,30 +44,39 @@ function paint(cv, all, fit, W, met, pick) {
   let cx, cy, s, q = 0;
   if (fit) {
     const X = tr.map(p => p[0]), Y = tr.map(p => p[1]), a = Math.min(...X), b = Math.max(...X), d = Math.min(...Y), e = Math.max(...Y);
-    cx = (a + b) / 2; cy = (d + e) / 2; s = Math.min((r.width - 60) / Math.max(b - a, 80), (r.height - 60) / Math.max(e - d, 80));
+    cx = (a + b) / 2; cy = (d + e) / 2; s = Math.min((r.width - 60) / Math.max(b - a, 80), (r.height - 60) / Math.max(e - d, 80)); all = true;
+    if (pick) { [cx, cy] = pick.xy; s = Math.max(s, Math.min(r.width, r.height) / 320); }              // one place: come close enough to recognise the corner
   } else { [cx, cy] = tr.at(-1); cx += view.x; cy += view.y; s = Math.min(r.width, r.height) / view.span; q = W.rot * Math.PI / 180; all ||= view.span > 420; }
   const cos = Math.cos(q), sin = Math.sin(q);
   const P = p => { const x = (p[0] - cx) * s, y = (p[1] - cy) * s; return [r.width / 2 + x * cos - y * sin, r.height / 2 - x * sin - y * cos]; };
-  c.lineWidth = view.span > 800 && !fit ? 0.8 : 1.2; c.beginPath();
+  const led = !fit && W.lead; all ||= led;
+  c.lineWidth = s < 0.5 ? 0.6 : 1.2; c.beginPath();
   const reach = Math.hypot(r.width, r.height) / 2 / s + 15;            // skip what is off the screen
   segs.forEach((g, i) => { if ((all || met.has(i)) && Math.abs(g[0][0] - cx) < reach && Math.abs(g[0][1] - cy) < reach) { c.moveTo(...P(g[0])); c.lineTo(...P(g[1])); } });
   c.stroke();
-  c.lineWidth = 6; c.beginPath(); tr.forEach((p, i) => i ? c.lineTo(...P(p)) : c.moveTo(...P(p))); c.stroke();
-  if (W.route && cv === $('map')) {                                      // the way ahead, dotted
-    const R = W.route; c.lineWidth = 5; c.setLineDash([0.1, 11]); c.beginPath(); c.moveTo(...P(tr.at(-1)));
-    for (let d = W.along + 4; d < R.length; d += 6) c.lineTo(...P(Route.point(R, d))); c.lineTo(...P(R.path.at(-1))); c.stroke(); c.setLineDash([]);
+  const line = (w, ink, path) => { c.strokeStyle = ink; c.lineWidth = w; c.beginPath(); path(); c.stroke(); c.strokeStyle = INK; };
+  const gap = i => i && dist(tr[i - 1], tr[i]) > 60;                     // the phone slept here: nobody knows the way you took
+  const walked = () => tr.forEach((p, i) => i && !gap(i) ? c.lineTo(...P(p)) : c.moveTo(...P(p)));
+  line(7, PAPER, walked); line(led ? 2 : 3, INK, walked);
+  c.setLineDash([2, 6]); line(2, INK, () => tr.forEach((p, i) => { if (gap(i)) { c.moveTo(...P(tr[i - 1])); c.lineTo(...P(p)); } })); c.setLineDash([]);
+  if (led && W.goal) {                                                   // the way ahead is the strongest line on the map, dotted where it leaves the street
+    const R = W.route, end = R ? R.path.at(-1) : tr.at(-1);
+    if (R) { const ahead = () => { c.moveTo(...P(Route.point(R, W.along))); for (let d = W.along + 4; d < R.length; d += 4) c.lineTo(...P(Route.point(R, d))); c.lineTo(...P(end)); }; line(12, PAPER, ahead); line(7, INK, ahead); }
+    c.setLineDash([0.1, 9]); line(5, INK, () => { c.moveTo(...P(end)); c.lineTo(...P(W.goal)); }); c.setLineDash([]);
   }
   const [hx, hy] = P(W.home);
   c.lineWidth = 3; c.fillStyle = PAPER; c.fillRect(hx - 8, hy - 8, 16, 16); c.strokeRect(hx - 8, hy - 8, 16, 16);
   c.fillStyle = INK;
-  W.found.forEach(p => { c.beginPath(); c.arc(...P(p.xy), 6, 0, 7); c.fill(); if (p === pick) { c.lineWidth = 3; c.beginPath(); c.arc(...P(p.xy), 15, 0, 7); c.stroke(); } });
-  if (!fit) W.near?.forEach(p => { c.fillStyle = PAPER; c.lineWidth = 2.5; c.beginPath(); c.arc(...P(p.xy), 6, 0, 7); c.fill(); c.stroke(); c.fillStyle = INK; });
+  W.found.forEach(p => { c.fillStyle = PAPER; c.beginPath(); c.arc(...P(p.xy), 8, 0, 7); c.fill(); c.fillStyle = INK; c.beginPath(); c.arc(...P(p.xy), 5.5, 0, 7); c.fill(); if (p === pick) { c.lineWidth = 3; c.beginPath(); c.arc(...P(p.xy), 15, 0, 7); c.stroke(); } });
+  if (led && W.goal) { const g = P(W.goal); for (const [n, ink] of [[17, PAPER], [14, INK], [9, PAPER], [5, INK]]) { c.fillStyle = ink; c.beginPath(); c.arc(...g, n, 0, 7); c.fill(); } c.fillStyle = INK; }
+  else if (!fit) W.near?.forEach(p => { c.fillStyle = PAPER; c.lineWidth = 2.5; c.beginPath(); c.arc(...P(p.xy), 6, 0, 7); c.fill(); c.stroke(); c.fillStyle = INK; });
   const face = facing();
   if (cv === $('map') && face !== null) {                                // where you are facing
     const [x, y] = P(tr.at(-1)), t = (face - (fit ? 0 : W.rot)) * Math.PI / 180;
     c.save(); c.translate(x, y); c.rotate(t); c.beginPath(); c.moveTo(0, -30); c.lineTo(11, -12); c.lineTo(-11, -12); c.fill(); c.restore();
   }
   if (!fit || cv === $('map')) { c.fillStyle = PAPER; c.lineWidth = 4; c.beginPath(); c.arc(...P(tr.at(-1)), 9, 0, 7); c.fill(); c.stroke(); }
+  P.back = (x, y) => [(x - r.width / 2) / s + cx, cy - (y - r.height / 2) / s];                         // from the finished map back to the world
   return P;
 }
 // Beyond the known streets, an arrow at the edge of the map. While the map is turned, an N shows north.
@@ -110,7 +119,12 @@ function turnMap() {
   if (Math.abs(Route.diff(W.rot, want)) < (want ? 8 : 0.1)) return Math.abs(Route.diff(W.faced ?? -999, f ?? 0)) > 8 && (W.faced = f, true);
   W.rot = want; W.faced = f; return true;
 }
-const draw = () => { if (!W) return; turnMap(); paint($('map'), whole, false, W, met); marks(); };
+// While being led, the map holds both you and the place, and comes closer as you do. Your own zoom always wins.
+function frame() {
+  if (view.mine) return; const m = W.lead && W.goal ? dist(W.trail.at(-1), W.goal) * 2.5 : 0;
+  view.span = W.lead && W.goal ? [130, 180, 240, 340, 480, 700, 1000, 1500, 2200].find(n => n >= m) ?? 3000 : 240;
+}
+const draw = () => { if (!W) return; turnMap(); frame(); paint($('map'), whole, false, W, met); marks(); };
 
 // ---- walking
 function begin(isSim) {
@@ -119,9 +133,11 @@ function begin(isSim) {
 }
 function fix(lat, lon, err, ms) {
   if (!W) return;
+  spot(xy(lat, lon), [+lat.toFixed(6), +lon.toFixed(6), Math.round(err)]);
   if (err > RULES.maxError) { if (!W.home) say('Finding you…', `GPS is within ${Math.round(err)} m. Waiting for better.`); return; }
   const raw = xy(lat, lon); W.gps = [+lat.toFixed(6), +lon.toFixed(6), Math.round(err)];
-  const pt = snap(raw, segs, 20) || raw;
+  const on = W.lead && W.route && Route.progress(W.route, raw, W.along);  // on the way you are led: do not hop to a parallel street
+  const pt = on && on.off <= 12 ? Route.point(W.route, on.s) : snap(raw, segs, 20) || raw;
   if (!W.home) { W.home = pt; W.t0 = W.lastFix = ms; W.trail.push(pt); W.way = [pt, pt]; W.log.push({ t: ms, e: 'start' }); reveal(pt); return check(pt, ms); }
   const prev = W.trail.at(-1), step = dist(prev, pt), dt = (ms - W.lastFix) / 1000;
   if (step < 6) return check(pt, ms);
@@ -171,23 +187,27 @@ function arrive(p, ms) {
 }
 // Being led: only after a yes, by your steps or by a tap. Turn away and it lets go, without a word.
 function take(p, asked) {
-  W.active = null; W.rating = null; W.goal = W.route = null; W.lead = { p, asked, best: Infinity }; W.near = p ? [p] : null; if (p) W.seen.add(p.id);
+  view = { span: 240, x: 0, y: 0 }; W.active = null; W.rating = null; W.goal = W.route = null; W.lead = { p, asked, best: Infinity }; W.near = p ? [p] : null; if (p) W.seen.add(p.id);
   W.log.push({ t: W.now, e: asked ? 'asked' : 'followed', id: p?.id ?? 'home' }); check(W.trail.at(-1), W.now);
 }
 const drop = () => { W.lead = W.goal = W.route = null; W.lined = false; };
 function follow(pt, moving, ms) {
   const { p, asked } = W.lead, goal = p ? p.xy : W.home;
-  if (dist(pt, goal) <= (p ? p.r ?? RULES.arrive : 25)) {
+  const m = dist(pt, goal), end = W.goal === goal && W.route && W.route.length - W.along < 10 && m < 45;  // the way is walked: that is it, even if the pin is behind a wall
+  if (end || m <= (p ? p.r ?? RULES.arrive : 25)) {
     if (p) return arrive(p, ms);
     drop(); W.late = false; hours = 0; touch('here'); W.rating = 'home'; return say('Back where you began', 'End the walk, or go on.');
   }
-  const go = guide(goal, p ? (W.lead.named ? p.name : 'Something for you') : 'Back to your start', pt, moving, ms);
+  W.hint = p && m < 60 ? ' ' + p.text : '';                              // close by: what to look for
+  const go = guide(goal, p ? (asked || m < 60 ? p.name : 'Something for you') : 'Back to your start', pt, moving, ms);
   W.lead.best = Math.min(W.lead.best, go);
-  if (go > W.lead.best + (asked ? 90 : 35)) { W.log.push({ t: ms, e: 'let go', id: p?.id ?? 'home' }); drop(); if (p) W.last = ms; idle(); }
+  // Asked for: it stays until you leave it.
+  if (!asked && go > W.lead.best + 35) { W.log.push({ t: ms, e: 'let go', id: p?.id ?? 'home' }); drop(); if (p) W.last = ms; idle(); }
 }
 
 // Steps to a point: the next turn on screen, and a touch just before it. Returns the metres left.
 let net = null;
+const lead = (t, d) => { W.offer = 'stop'; say(t, d, false, W.lead.p ? 'Leave it' : 'Not yet'); };
 function guide(goal, title, pt, moving, ms) {
   if (W.goal !== goal) { W.goal = goal; W.route = null; W.tried = -Infinity; }
   W.title = title;
@@ -200,8 +220,8 @@ function guide(goal, title, pt, moving, ms) {
   }
   const R = W.route, course = Route.deg(...W.way), face = moving ? course : Date.now() - compassAt < 3000 ? compassDeg : null;
   if (R) W.along = at.s;
-  const way = R ? Route.deg(Route.point(R, at.s), Route.point(R, at.s + 16)) : Route.deg(pt, goal);
-  const go = R ? R.length - at.s : dist(pt, goal), left = `${far(go)} to go.`;
+  const over = R && R.length - at.s < 6, way = over ? Route.deg(pt, goal) : R ? Route.deg(Route.point(R, at.s), Route.point(R, at.s + 16)) : Route.deg(pt, goal);
+  const go = R ? R.length - at.s + dist(R.path.at(-1), goal) : dist(pt, goal), left = `${far(go)} to go.${W.hint}`, say = (t, d) => lead(t, d);
   const off = face === null ? null : Route.diff(face, way);
   if (!moving) {                                                        // standing: face the right way first
     if (off === null) { say(title, `Set off ${compass([0, 0], [Math.sin(way * Math.PI / 180), Math.cos(way * Math.PI / 180)])}. ${left}`); return go; }
@@ -212,7 +232,7 @@ function guide(goal, title, pt, moving, ms) {
   }
   W.lined = false;
   if (Math.abs(off) > 120) { say(title, `It is behind you. ${left}`); return go; }
-  if (!R) { say(title, `${Math.abs(off) < 40 ? 'Straight on' : off < 0 ? 'Bear left' : 'Bear right'}. ${left}`); return go; }
+  if (!R || over) { say(title, `${Math.abs(off) < 40 ? 'Straight on' : off < 0 ? 'Bear left' : 'Bear right'}. ${left}`); return go; }
   const T = R.turns.find(t => t.s > at.s + 1), m = T ? T.s - at.s : Infinity, s = T && (T.d < 0 ? 'left' : 'right');
   if (m <= 24 && W.told !== T) { W.told = T; touch(s); W.log.push({ t: ms, e: 'turn', side: s }); }
   say(title, T && m <= 24 ? `Turn ${s} now. ${left}` : T && m < 150 ? `In ${far(m)}, turn ${s}. ${left}` : `Straight on. ${left}`);
@@ -222,7 +242,7 @@ function guide(goal, title, pt, moving, ms) {
 // ---- staying: nothing touches you, the clock waits, and you can see what else is close
 function stay() {
   if (!W?.home || W.paused) return go();
-  W.paused = Date.now(); drop(); W.active = null; const pt = W.trail.at(-1);
+  W.paused = Date.now(); W.held = W.lead; drop(); W.active = null; const pt = W.trail.at(-1);
   W.near = places.filter(p => !W.found.some(f => f.id === p.id) && Core.timely(p, W.now)).map(p => ({ ...p, m: dist(pt, p.xy) })).filter(p => p.m < 230).sort((a, b) => a.m - b.m).slice(0, 3);
   $('pause').textContent = 'Walk on'; $('t').textContent = here()?.name ?? 'Paused'; $('d').hidden = false;
   $('d').textContent = W.near.length ? 'Take your time. Also close by:' : 'Take your time. Nothing else is open close by.';
@@ -233,19 +253,32 @@ function stay() {
 function go(p) {
   if (!W?.paused) return;
   const d = Date.now() - W.paused; W.t0 += W.sim ? 0 : d; W.last += W.sim ? 0 : d; W.paused = 0; W.near = null; $('pause').textContent = 'Pause'; idle();
-  if (p) { take(places.find(q => q.id === p.id), true); if (W.lead) { W.lead.named = true; check(W.trail.at(-1), W.now); } }
+  if (p) take(places.find(q => q.id === p.id), true); else if (W.held) take(W.held.p, W.held.asked);
+  W.held = null;
 }
 $('pause').onclick = stay; $('linger').onclick = stay;
 // The place you are at, if any: a picture belongs to it. Otherwise it marks a find of your own.
 const here = () => { const p = W.found.at(-1); return p && dist(p.xy, W.trail.at(-1)) < 80 ? p : null; };
-document.querySelectorAll('.shoot').forEach(b => b.onclick = () => { if (W?.home) { keep(true); $('cam').click(); } });
+// A picture belongs to where the phone was when you took it: the GPS itself, not the nearest street, and never an old position.
+function spot(at, gps) {
+  if (!W) return; const now = Date.now(); W.raw = { at, gps, t: now };
+  const s = W.shot; if (!s || gps[2] > 60 || s.done && (s.at ? now - s.done > 6e3 : now - s.done > 60e3)) return;
+  if (s.at && gps[2] >= s.gps[2]) return;
+  s.at = at; s.gps = gps; if (s.p) { s.p.xy = at; s.p.gps = gps; delete s.p.unsure; s.tell?.(); keep(true); draw(); }
+}
+document.querySelectorAll('.shoot').forEach(b => b.onclick = () => {
+  if (!W?.home) return; const l = W.raw, fresh = l && Date.now() - l.t < 5e3 && l.gps[2] <= 60; W.shot = fresh ? { at: l.at, gps: l.gps } : {}; keep(true); $('cam').click();
+  if (!W.sim) navigator.geolocation?.getCurrentPosition(p => { const c = p.coords; spot(xy(c.latitude, c.longitude), [+c.latitude.toFixed(6), +c.longitude.toFixed(6), Math.round(c.accuracy)]); }, () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+});
+// The place it shows: only one you are really standing at. A second picture of your own find within a few steps joins the first.
+const shown = at => at && W.found.map(p => [dist(p.xy, at), p]).filter(([m, p]) => m <= (p.own ? 10 : Math.max(25, p.r ?? 0))).sort((a, b) => a[0] - b[0])[0]?.[1] || null;
 $('cam').onchange = async () => {
   const f = $('cam').files[0]; $('cam').value = ''; if (!f || !W) return;
   try {
-    const key = await Print.make(f); let p = here(); const made = !p;
-    if (!p) { p = { id: 'own-' + Date.now(), own: true, name: 'A find of your own', text: '', xy: W.trail.at(-1), gps: W.gps, share: false, t: Date.now() }; W.found.push(p); }
+    const key = await Print.make(f); const s = W.shot ??= {}; s.done = Date.now(); let p = shown(s.at); const made = !p;
+    if (!p) { p = { id: 'own-' + Date.now(), own: true, name: 'A find of your own', text: '', xy: s.at ?? W.trail.at(-1), gps: s.gps ?? W.gps, unsure: !s.at || undefined, share: false, t: Date.now() }; W.found.push(p); s.p = p; }
     (p.prints ??= []).push(key); fresh = { p, key, made }; calm($('bin')); keep(true); draw();
-    const i = await Print.image(key); $('fresh').replaceChildren(i); $('about').replaceChildren(...p.own ? [form(p, () => keep(true))] : []); $('paper').hidden = false; $('paper').scrollTop = 0;
+    const i = await Print.image(key); $('fresh').replaceChildren(i); $('about').replaceChildren(...p.own ? [form(p, () => keep(true), s)] : []); $('paper').hidden = false; $('paper').scrollTop = 0;
   } catch { $('d').hidden = false; $('d').textContent = 'That picture could not be printed. Try another one.'; }
 };
 // Removing asks for a second tap, so nothing is lost by accident.
@@ -264,7 +297,7 @@ twice($('bin'), 'Remove this picture', () => {
 });
 
 // A find of your own has a name, a sentence and an exact position. It is private until you say otherwise.
-function form(p, done) {
+function form(p, done, shot) {
   const f = document.createElement('div'), field = (label, key, max) => {
     const l = document.createElement('label'), i = document.createElement('input'); l.textContent = label; i.maxLength = max; i.value = key === 'name' && p.name === 'A find of your own' ? '' : p[key];
     i.placeholder = key === 'name' ? 'A find of your own' : 'One sentence for whoever comes next'; i.oninput = () => { p[key] = i.value.trim() || (key === 'name' ? 'A find of your own' : ''); done(p); }; l.append(i); return l;
@@ -272,7 +305,10 @@ function form(p, done) {
   const row = document.createElement('div'); row.className = 'row';
   const kinds = [['Private', false], ['Can be shared', true]].map(([t, v]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { p.share = v; mark(); done(p); }; b.v = v; return b; });
   const mark = () => kinds.forEach(b => { b.classList.toggle('on', b.v === !!p.share); b.setAttribute('aria-pressed', b.v === !!p.share); }); mark(); row.append(...kinds);
-  const g = document.createElement('p'), [la, lo, err] = p.gps ?? [...Core.geo(p.xy).map(v => +v.toFixed(5)), 20]; g.className = 'small'; g.textContent = `${la}, ${lo}, within ${err} m`;
+  const g = document.createElement('p'), tell = () => {
+    const [la, lo, err] = p.gps ?? [...Core.geo(p.xy).map(v => +v.toFixed(5)), 20];
+    g.textContent = p.unsure ? 'Position not certain yet. Stay a moment, or move it on the map later.' : `${la}, ${lo}, ${err ? `within ${err} m` : 'placed by you'}`;
+  }; g.className = 'small'; tell(); if (shot) shot.tell = tell;
   f.className = 'form'; f.append(field('Name', 'name', 60), field('What is here', 'text', 160), row, g); return f;
 }
 $('dry').onclick = () => { $('paper').hidden = true; };
@@ -281,20 +317,24 @@ $('dry').onclick = () => { $('paper').hidden = true; };
 const LIVE = 'xplorer-live', PAST = 'xplorer-walks', r1 = p => [Math.round(p[0]), Math.round(p[1])];
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const write = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-const slim = w => ({ t0: w.t0, home: r1(w.home), trail: w.trail.map(r1), found: w.found.map(({ id, name, text, xy, t, prints, own, gps, share }) => ({ id, name, text, xy: r1(xy), t, prints, own, gps, share })) });
+const slim = w => ({ t0: w.t0, home: r1(w.home), trail: w.trail.map(r1), found: w.found.map(({ id, name, text, xy, t, prints, own, gps, share, unsure }) => ({ id, name, text, xy: r1(xy), t, prints, own, gps, share, unsure })) });
 let kept = 0;
 function keep(now) {
   if (!W?.home || W.sim || !now && Date.now() - kept < 5000) return; kept = Date.now();
-  write(LIVE, { ...slim(W), seen: [...W.seen], hours, log: W.log, at: Date.now(), late: W.late });
+  write(LIVE, { ...slim(W), seen: [...W.seen], hours, log: W.log, at: Date.now(), late: W.late, lead: (W.lead ?? W.held) && { id: (W.lead ?? W.held).p?.id ?? null, asked: (W.lead ?? W.held).asked } });
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) keep(true); });
 function resume() {
   const s = read(LIVE); if (!s) return; begin(false);
   Object.assign(W, { t0: s.t0, home: s.home, trail: s.trail, found: s.found, seen: new Set(s.seen), log: s.log, late: !!s.late, lastFix: Date.now(), now: Date.now(), way: [s.trail.at(-1), s.trail.at(-1)] });
-  hours = s.hours; W.trail.forEach(reveal); idle(); listen();
+  hours = s.hours; W.trail.forEach(reveal); W.log.push({ t: Date.now(), e: 'resumed' });
+  const p = s.lead?.id && places.find(q => q.id === s.lead.id); if (s.lead && (p || s.lead.id === null)) take(p || null, s.lead.asked); else idle(); listen();
 }
 
-$('point').onclick = () => { if (W?.home && W.offer) take(W.offer === 'home' ? null : W.offer, true); };
+$('point').onclick = () => {
+  if (W?.offer === 'stop') { W.log.push({ t: W.now, e: 'left', id: W.lead?.p?.id ?? 'home' }); drop(); W.last = W.now; return idle(); }
+  if (W?.home && W.offer) take(W.offer === 'home' ? null : W.offer, true);
+};
 const awake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch {} };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && W && !W.sim) awake(); });
 function stop() {
@@ -341,7 +381,7 @@ $('map').onpointermove = e => {
   if (fingers.size === 1 && !moved && Math.hypot(dx, dy) < 9) return;
   clearTimeout(press); moved = true; fingers.set(e.pointerId, [e.clientX, e.clientY]);
   const r = $('map').getBoundingClientRect(), s = Math.min(r.width, r.height) / view.span, q = W.rot * Math.PI / 180, n = fingers.size, u = dx / s / n, v = -dy / s / n;
-  view.x -= u * Math.cos(q) + v * Math.sin(q); view.y -= -u * Math.sin(q) + v * Math.cos(q);
+  view.mine = true; view.x -= u * Math.cos(q) + v * Math.sin(q); view.y -= -u * Math.sin(q) + v * Math.cos(q);
   if (n === 2) { const g = spread(); view.span = Math.max(90, Math.min(3000, view.span * gap / (g || 1))); gap = g; }
   draw();
 };
@@ -349,7 +389,7 @@ $('map').onpointerup = $('map').onpointercancel = e => {
   if (!fingers.delete(e.pointerId)) return; clearTimeout(press);
   if (whole) { whole = false; return draw(); }
   if (moved || e.type === 'pointercancel') return;
-  view = view.span !== 240 || view.x || view.y ? { span: 240, x: 0, y: 0 } : { span: 900, x: 0, y: 0 }; draw();
+  view = view.mine ? { span: 240, x: 0, y: 0 } : { span: 900, x: 0, y: 0, mine: true }; draw();
 };
 
 // ---- looking back
@@ -360,7 +400,7 @@ const count = w => `${w.found.length} ${w.found.length === 1 ? 'place' : 'places
 function album(w, past) {
   const near = new Set(); w.trail.forEach(pt => segs.forEach((g, i) => { if (dist(g[0], pt) < 32) near.add(i); }));
   open = { w, near, pick: null, past }; show('sum'); $('sum').scrollTop = 0;
-  $('stats').textContent = `${day(w.t0)}, ${length(w)}, ${count(w)}.`; $('save').hidden = past; $('del').hidden = !past; $('del').textContent = 'Delete this walk';
+  $('save').hidden = past; $('del').hidden = !past; $('del').textContent = 'Delete this walk';
   $('list').replaceChildren(...w.found.map(p => {
     const li = document.createElement('li'), b = document.createElement('button'), d = document.createElement('div');
     b.className = 'fold'; b.textContent = p.name; b.setAttribute('aria-expanded', 'false'); d.hidden = true; b.onclick = () => look(open.pick === p ? null : p); li.append(b, d); return li;
@@ -368,7 +408,7 @@ function album(w, past) {
   look(null);
 }
 async function look(p) {
-  const { w, near } = open; open.pick = p; open.P = paint($('smap'), false, true, w, near, p);
+  const { w, near } = open; open.pick = p; $('stats').textContent = total(w); open.move = null; open.P = paint($('smap'), false, true, w, near, p);
   [...$('list').children].forEach((li, i) => { const on = w.found[i] === p; li.firstChild.setAttribute('aria-expanded', on); li.lastChild.hidden = !on; });
   if (!p) return; const d = $('list').children[w.found.indexOf(p)].lastChild; if (d.childNodes.length) return;
   const t = document.createElement('p'); t.textContent = `${clock(p.t)}. ${p.text}`; d.append(t);
@@ -378,15 +418,28 @@ async function look(p) {
   }
   for (const k of p.prints ?? []) { const i = await Print.image(k); if (!i) continue;
     const b = document.createElement('button'); b.className = 'plain small'; d.append(i, twice(b, 'Remove this picture', () => { unprint(p, k); store(w); i.remove(); b.remove(); }));
+    if (!p.own && !p.id.startsWith('own-')) {
+      const o = document.createElement('button'); o.className = 'plain small'; o.textContent = 'Taken somewhere else'; d.append(o);
+      o.onclick = () => {
+        const n = { id: 'own-' + Date.now(), own: true, name: 'A find of your own', text: '', xy: [...p.xy], unsure: true, share: false, t: +k.split('/')[1] || p.t, prints: [k] };
+        p.prints = p.prints.filter(x => x !== k); w.found.splice(w.found.indexOf(p) + 1, 0, n); store(w); album(w, open.past); look(n).then(() => moving(n));
+      };
+    }
   }
   if (p.own || p.id.startsWith('own-')) {
-    const b = document.createElement('button'); b.className = 'plain small';
-    d.append(twice(b, 'Remove this find', () => { p.prints?.forEach(Print.drop); w.found = w.found.filter(x => x !== p); store(w); album(w, open.past); }));
+    const b = document.createElement('button'), v = document.createElement('button'); b.className = v.className = 'plain small'; v.textContent = 'Move it on the map'; v.onclick = () => moving(p);
+    d.append(v, twice(b, 'Remove this find', () => { p.prints?.forEach(Print.drop); w.found = w.found.filter(x => x !== p); store(w); album(w, open.past); }));
   }
 }
+const total = w => `${day(w.t0)}, ${length(w)}, ${count(w)}.`;
+function moving(p) { open.move = p; $('stats').textContent = 'Tap the map where it really was.'; $('sum').scrollTo({ top: 0, behavior: 'smooth' }); }
 function store(w) { const all = read(PAST) ?? [], i = all.findIndex(x => x.t0 === w.t0); if (i >= 0) { all[i] = slim(w); write(PAST, all); } }
 $('smap').onclick = e => {
-  if (!open?.P) return; const r = $('smap').getBoundingClientRect(), at = [e.clientX - r.left, e.clientY - r.top];
+  if (!open?.P) return; const r = $('smap').getBoundingClientRect(), at = [e.clientX - r.left, e.clientY - r.top], v = open.move;
+  if (v) {
+    v.xy = open.P.back(...at); v.gps = [...Core.geo(v.xy).map(n => +n.toFixed(6)), 0]; delete v.unsure; store(open.w);
+    $('list').children[open.w.found.indexOf(v)].lastChild.replaceChildren(); return look(v);
+  }
   const n = open.w.found.map(p => [dist(open.P(p.xy), at), p]).sort((a, b) => a[0] - b[0])[0]; look(n && n[0] < 32 ? n[1] : null);
   if (open.pick) $('list').children[open.w.found.indexOf(open.pick)].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 };
