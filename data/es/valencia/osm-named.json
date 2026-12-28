@@ -3125,7 +3125,7 @@
 {"area":"between","at":[39.477,-0.35306],"name":"Restaurante Japonés Fuji 2","kind":"restaurant","hours":"Mo-Su 13:15-16:00,20:30-23:45"},
 {"area":"between","at":[39.47271,-0.34994],"name":"Andalus Dolç","kind":"restaurant","hours":"Mo-Su 12:00-00:00"},
 {"area":"between","at":[39.46877,-0.35027],"name":"LOS CUATES TEQUILEROS","kind":"restaurant"},
-{"area":"ciutat-vella","at":[39.47475,-0.38346],"name":"Fuentelgato","kind":"restaurant","hours":"Tu,Sa,-Mo 13:30-17:00; Fr 13.30-17:00,20.30-23.00"},
+{"area":"ciutat-vella","at":[39.47475,-0.38346],"name":"Fuentelgato","kind":"restaurant","hours":"Tu,Sa,Mo 13:30-17:00; Fr 13:30-17:00,20:30-23:00"},
 {"area":"russafa","at":[39.4668,-0.37869],"name":"Shullun Hot Pot","kind":"restaurant"},
 {"area":"ciutat-vella","at":[39.47135,-0.38022],"name":"Avinguda de l'Oest","kind":"parking"},
 {"area":"ciutat-vella","at":[39.4735,-0.37893],"name":"Mercat Central","kind":"marketplace","hours":"Mo-Sa 07:30-15:00; Su off"},
