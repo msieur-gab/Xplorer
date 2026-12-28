@@ -35,6 +35,11 @@ const Core = (() => {
   const nearest = (places, seen, pt, ms) => places.filter(p => !seen.has(p.id) && timely(p, ms)).sort((x, y) => dist(pt, x.xy) - dist(pt, y.xy))[0] || null;
   const far = m => m >= 950 ? `${(m / 1000).toFixed(1)} km` : `${Math.max(10, Math.round(m / (m > 200 ? 50 : 10)) * (m > 200 ? 50 : 10))} m`;
 
+  // The neighbourhood you are standing in: the one with the closest place, within 200 m.
+  const zone = (places, pt) => places.reduce((b, p) => { const d = dist(p.xy, pt); return d < b[0] ? [d, p.area] : b; }, [200, null])[1];
+  // The neighbourhood of this walk: the one you chose, wherever you stand. Without a choice, the one you are in.
+  const area = (places, pt, chosen) => chosen ?? zone(places, pt);
+
   // Opening hours are decimal hours on the city's own time; 25.5 means 1:30 the next morning.
   function local(ms) {
     const p = {};
@@ -70,6 +75,6 @@ const Core = (() => {
     }
     return best;
   }
-  return { city, xy, geo, dist, turn, side, compass, nearest, far, local, timely, isOpen, choose, snap, RULES };
+  return { city, xy, geo, dist, turn, side, compass, nearest, zone, area, far, local, timely, isOpen, choose, snap, RULES };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

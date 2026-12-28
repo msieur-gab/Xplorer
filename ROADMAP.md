@@ -20,7 +20,12 @@ What went wrong: the list says "A shop, 150 m" and nothing else, it is a long pa
 - [ ] Remove the test places around Carrer de Borriana (`test-…` in `places.json`, `borriana` in `city.json`) once the walk is good.
 - [x] While being led, the place's name and the next move are always readable, and losing the position is said plainly.
 
-Built in release 33, waiting for a real walk.
+Built in release 33. First test on the phone found two bugs, fixed in release 34:
+
+- Ruzafa chosen, but the list showed Borriana: the neighbourhood you choose now always wins over the one you stand in.
+- A dotted line instead of a way: the crossings of the big avenues were missing from the streets, and real detours were refused.
+
+Both are now in `tests/test.js`: a chosen neighbourhood, and a way to every place of Ruzafa and Borriana from all around them.
 
 **Good when:** on the street, from the list to walking the right way takes two taps, and the lead holds until arrival with the screen on.
 

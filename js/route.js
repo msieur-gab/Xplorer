@@ -35,6 +35,9 @@ const Route = (() => {
     if (dist(from, path[0]) > 1) path.unshift(from);
     return measure(path);
   }
+  // The way to follow. A real detour (around a railway, along a river) is kept; only an absurd one is refused:
+  // there the streets in between are missing from the app, and a direction is better than a wrong way.
+  function way(G, from, to) { const R = find(G, from, to); return R && R.length <= 3 * dist(from, to) + 600 ? R : null; }
   function measure(path) {
     const cum = [0]; for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + dist(path[i - 1], path[i]));
     const R = { path, cum, length: cum.at(-1), turns: [] };
@@ -65,6 +68,6 @@ const Route = (() => {
     }
     return best;
   }
-  return { graph, find, measure, point, progress, deg, diff };
+  return { graph, find, way, measure, point, progress, deg, diff };
 })();
 if (typeof module !== 'undefined') module.exports = Route;

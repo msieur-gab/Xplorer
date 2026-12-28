@@ -31,7 +31,7 @@ async function enter(id) {
   write('xplorer-city', c.id);
 }
 // Streets are cut into steps of 12 m at most. Each step knows its street and the street's kind: 0 main, 1 street, 2 alley or path.
-const KIND = { primary: 0, secondary: 0, tertiary: 0, service: 2, footway: 2, path: 2, steps: 2 };
+const KIND = { crossing: 3, primary: 0, secondary: 0, tertiary: 0, service: 2, footway: 2, path: 2, steps: 2 };
 function cut(ways) {
   const out = [];
   ways.forEach((way, n) => {
@@ -99,6 +99,7 @@ function paint(cv, all, fit, W, known, pick) {
   const lines = new Map(); let last = -2, run = null;
   const small = s < 0.2;                                                 // far out, unwalked alleys and paths are only noise
   segs.forEach((g, i) => {
+    if (g.kind === 3) return;                                            // crossings are for finding the way, not for drawing
     if (Math.abs(g[0][0] - cx) > reach || Math.abs(g[0][1] - cy) > reach) return;
     let a = all ? 1 : lit(Math.min(known[i] ?? Infinity, way ? way[i] : Infinity), far);
     if (!a || small && g.kind === 2 && a <= LOOK.grey) return;
@@ -189,11 +190,10 @@ function frame() {
 }
 const draw = () => { if (!W) return; turnMap(); frame(); W.P = paint($('map'), whole, null, W, known); marks(); };
 
-const zoneAt = pt => { const [m, k] = places.reduce((b, p) => { const d = dist(p.xy, pt); return d < b[0] ? [d, p.area] : b; }, [200, null]); return k; };   // of two that touch, the one with the nearest place
 // Where that is, in words: the street if one is close, and the neighbourhood, or else the city.
 function words(pt) {
   let street = '', m = 25; for (const g of segs) if (g.name) { const d = dist([(g[0][0] + g[1][0]) / 2, (g[0][1] + g[1][1]) / 2], pt); if (d < m) { m = d; street = g.name; } }
-  const k = zoneAt(pt), zone = k ? city.areas[k] : city.name; return { zone, name: street || zone };
+  const k = Core.zone(places, pt), zone = k ? city.areas[k] : city.name; return { zone, name: street || zone };
 }
 
 // ---- where to: a neighbourhood gives you a direction, not a route. Everything on the way still counts.
@@ -298,7 +298,7 @@ function idle() {
   if (W.late) say('Time to drift back', `Your start is ${far(dist(pt, W.home))} to the ${compass(pt, W.home)}.`, false, offer);
   else if (W.active) say(W.side === 'ahead' ? 'Something ahead' : `Something on your ${W.side}`, `${far(dist(pt, W.active.xy))}. Walk towards it, or walk on.`, false, offer);
   else if (away) say(`${away.name}, ${far(dist(pt, away.xy))}`, `To the ${compass(pt, away.xy)}. ${W.near.length ? things(W.near.length) + ' around you on the way.' : 'Any street will do.'}`, false, offer);
-  else if (W.near.length) say(`${hintOf(all[0].p)}, ${far(all[0].m)}`, W.near.length > 1 ? `${W.near.length} discoveries around you.` : 'One discovery around you.', false, offer);
+  else if (W.near.length) say(`${hintOf(n.p)}, ${far(n.m)}`, W.near.length > 1 ? `${W.near.length} discoveries around you.` : 'One discovery around you.', false, offer);   // the title and the button speak of the same place
   else say('Just walk', n ? `Nearest discovery: ${far(n.m)} to the ${compass(pt, n.p.xy)}.` : places.length ? RULES.openOnly ? 'Nothing is open around here now.' : 'You have found everything here.' : 'The places did not load. Reopen the app while online.', false, offer);
 }
 function arrive(p, ms) {
@@ -340,9 +340,7 @@ function guide(goal, title, pt, moving, ms) {
   let at = W.route && Route.progress(W.route, pt, W.along);
   if (!W.route || at.off > 28) {
     if (ms - W.tried > 6000) {
-      W.tried = ms; net ??= Route.graph(segs); W.route = Route.find(net, pt, goal); W.along = 0; W.told = null; W.lined = false;
-      // Much longer than the crow flies: the streets in between are not in the app. Point the way, give no turns.
-      if (W.route && W.route.length > 1.5 * dist(pt, goal) + 100) W.route = null;
+      W.tried = ms; net ??= Route.graph(segs); W.route = Route.way(net, pt, goal); W.along = 0; W.told = null; W.lined = false;
       at = W.route && Route.progress(W.route, pt, 0);
     }
   }
@@ -397,7 +395,7 @@ function until(p, ms) {                                                   // whe
   const shut = p.hours ? end(day(now), now.h) ?? late(day(y)) : Infinity, worth = end(p.when, now.h) ?? late(p.when);
   const t = Math.min(shut ?? Infinity, worth ?? Infinity); return isFinite(t) ? t : null;
 }
-const where = () => { const pt = W?.trail.at(-1); return pt && (zoneAt(pt) ?? W.area); };
+const where = () => { const pt = W?.trail.at(-1); return pt && Core.area(places, pt, W.area); };
 let sought = 0;
 function seek(now) {                                                      // the button on the map: how many are left here
   if (!W || !now && Date.now() - sought < 10e3) return; sought = Date.now();
@@ -434,11 +432,10 @@ function listPlaces() {
   $('places-body').scrollTop = 0; show4(around([pt, ...list.map(p => p.xy)], 70));
 }
 function pickPlace(p) {
-  const b = W.browse, pt = W.trail.at(-1), ms = W.now ?? Date.now(); b.p = p; net ??= Route.graph(segs); let R = Route.find(net, pt, p.xy);
-  if (R && R.length > 1.5 * dist(pt, p.xy) + 100) R = null; b.route = R;
+  const b = W.browse, pt = W.trail.at(-1), ms = W.now ?? Date.now(); b.p = p; net ??= Route.graph(segs); const R = b.route = Route.way(net, pt, p.xy);
   const m = R ? R.length + dist(R.path.at(-1), p.xy) : dist(pt, p.xy) * 1.3, min = Math.max(1, Math.round(m / 70)), h = hoursOf(p, ms);
   $('places-top').replaceChildren(el('div', 'head', '', round('back', 'Back', () => stepBack()), el('h2', '', p.name)));
-  $('places-body').replaceChildren(el('p', 'small', [KINDS[p.kind]?.[0], `${far(m)}, ${min} min on foot`, h && h[0].toUpperCase() + h.slice(1)].filter(Boolean).join('. ') + '.'), el('p', '', p.text), el('div', 'row fill', '', button('Take me there', () => { leave(); view = wide(); take(p, true); }, 'main')));
+  $('places-body').replaceChildren(el('p', 'small', [KINDS[p.kind]?.[0], `${far(m)}, ${min} min on foot`, R ? '' : 'The streets between are not in the app: you get a direction, not a path', h && h[0].toUpperCase() + h.slice(1)].filter(Boolean).join('. ') + '.'), el('p', '', p.text), el('div', 'row fill', '', button('Take me there', () => { leave(); view = wide(); take(p, true); }, 'main')));
   $('places-body').scrollTop = 0; show4(around([pt, p.xy, ...R?.path ?? []], 110));
 }
 $('seek').onclick = () => browse();
