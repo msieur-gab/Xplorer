@@ -2,7 +2,7 @@
   "name": "Valencia",
   "centre": [39.4775, -0.3795],
   "timeZone": "Europe/Madrid",
-  "areas": { "carmen": "El Carmen", "centre": "Cathedral and market", "parterre": "Parterre", "russafa": "Ruzafa", "cabanyal": "El Cabanyal" },
+  "areas": { "carmen": "El Carmen", "centre": "Cathedral and market", "parterre": "Parterre", "russafa": "Ruzafa", "cabanyal": "El Cabanyal", "borriana": "Borriana (test)" },
   "demo": { "start": [39.4752, -0.3757], "stops": ["valldigna", "cccc", "gats", "julieta"] },
   "osm": {
     "between": "39.4570,-0.3900,39.4840,-0.3210",

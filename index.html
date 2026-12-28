@@ -14,6 +14,7 @@
 <svg hidden>
 <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></symbol>
 <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l5 5L19 7"/></symbol>
 <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></symbol>
 </svg>
@@ -33,10 +34,10 @@
 <section id="walk" class="screen split" hidden>
 <div class="stage" id="sight"><canvas id="map" aria-label="Map of your walk"></canvas><button id="seek" class="tl" hidden></button><button class="round gear tr" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button><button class="round big br shoot" aria-label="Take a picture"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg></button><div id="veil" hidden></div></div>
 <div id="lens" class="sheet lens" hidden></div>
+<div id="places" class="sheet half" hidden><div class="grab" id="places-top"></div><div class="body stack" id="places-body"></div></div>
 <div class="sheet stack" aria-live="polite"><div><h2 id="t"></h2><p id="d"></p></div><button id="point" hidden>Take me there</button><div class="row" id="rate" hidden><button data-r="good">Good</button><button data-r="noise">Noise</button></div></div>
 <div class="dock"><div class="row fill"><button id="pk">Pocket</button><button id="end">End walk</button><button id="pause">Pause</button></div></div>
 </section>
-<dialog id="hints" class="sheet stack"><h2 id="hints-t"></h2><p class="small">What is still to find. Choose one and you are led there; its name waits until you arrive.</p><div id="hints-l" class="list"></div><p id="hints-none" class="small" hidden>Nothing more to find here right now.</p><div class="row fill"><button class="main" id="hints-x">Close</button></div></dialog>
 <section id="settings" class="screen split" hidden>
 <div class="page">
 <div class="head"><button class="round" id="back" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><h2>Settings</h2></div>
@@ -59,8 +60,8 @@
 <section id="sum" class="screen split" hidden>
 <div class="stage"><canvas id="smap" aria-label="Map of this walk"></canvas><button class="round tl" id="leave" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button></div>
 <div class="sheet half" id="story">
-<div id="overview" class="stack"><div><h2 id="stats"></h2><p class="small" id="stats2"></p></div><div id="list" class="list"></div><div class="row"><button id="again" class="main">Done</button><button id="save">Save the log</button><button id="del" class="quiet">Delete this walk</button></div></div>
-<div id="one" class="stack" hidden></div>
+<div class="grab" id="story-top"></div>
+<div class="body" id="tale"><div id="overview" class="stack"><div id="list" class="list"></div><div class="row"><button id="again" class="main">Done</button><button id="save">Send the log</button><button id="del" class="quiet">Delete this walk</button></div></div><div id="one" class="stack" hidden></div></div>
 </div>
 </section>
 <script src="js/release.js"></script>
