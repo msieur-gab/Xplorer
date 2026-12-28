@@ -37,7 +37,7 @@ const Camera = (() => {
   function take(video) {
     const w = video.videoWidth, h = video.videoHeight, q = quarter(), cv = el('canvas'), c = cv.getContext('2d');
     cv.width = q ? h : w; cv.height = q ? w : h; c.translate(cv.width / 2, cv.height / 2); c.rotate(q * Math.PI / 2); c.drawImage(video, -w / 2, -h / 2);
-    navigator.vibrate?.(30); video.pause(); return develop(new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.92)));
+    navigator.vibrate?.(30); video.pause(); return develop(cv);
   }
   async function develop(file) {
     const me = next(), o = now; back = close; o.sheet.querySelectorAll('.shutter').forEach(b => { b.disabled = true; });
