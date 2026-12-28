@@ -41,6 +41,7 @@ const door = by('valldigna').xy; assert.equal(C.zone(P, door), 'carmen'); assert
     for (const p of P.filter(p => p.area === 'russafa')) { if (!R.way(G, from, p.xy)) far.push(`${C.geo(from).map(x => x.toFixed(5))} to ${p.id}`); }
   }
   assert.deepEqual(far, []);
+  const from = C.xy(39.4634, -.3729), l = P.filter(p => p.area === 'russafa').map(p => p.xy); R.ways(G, from, l).forEach((w, i) => assert.ok(Math.abs(w.length - R.way(G, from, l[i]).length) < .01, 'one search for all finds the same ways'));
   const a = C.xy(39.46697, -.36888), b = by('dor').xy; assert.ok(R.way(G, a, b).length < 1.5 * C.dist(a, b) + 100, 'Gran Via can be crossed');
 }
 // The time on a card: five minutes a place and the walk between them, said in half hours.

@@ -2,7 +2,7 @@
 
 A way to discover a city without looking at a screen.
 
-You take any street you like. The app never plans a route. Within 200 metres, a discovery appears on the map as an empty circle, with its distance but no name. Within 70 metres you feel it: one touch for left, two for right, three for ahead. Walk towards it and the phone leads you through the last streets, with a long touch when you are there. Walk on and it goes quiet. If you want to be led from further away, tap **Take me there**.
+You take any street you like. The app never plans a route. Within 200 metres, a discovery appears on the map as an empty circle, without a name. Within 70 metres you feel it: one touch for left, two for right, three for ahead. Walk towards it and the phone leads you through the last streets, with a long touch when you are there. Walk on and it goes quiet. If you want to be led, tap a circle or a tag, choose a place, then **Take me there**. The other circles stay while you are led, so you can still get lost on the way.
 
 After the time you set in the settings (two hours unless you change it), two long touches say when to drift home. Once.
 
@@ -10,13 +10,13 @@ The map is a light around your walk. Streets turn to ink as you walk them, the c
 
 This first version covers parts of Valencia: El Carmen, the old town around Plaça de la Reina and Plaça de la Mare de Déu, Russafa and El Cabanyal. Each neighbourhood is a card on the first screen, the nearest first: its streets, in ink where you have walked, what is left to discover and about how long it takes. Swipe to one, or start where you are and it leads you to whatever is nearest. The app opens the city closest to you. It is a test on a phone, before the touches move to the wrist and the map to an e-ink screen.
 
-The button at the top left lists what is still to discover around you: name, kind, story, distance and opening hours. Tap one to see the way, then **Take me there**. Every sheet closes with a swipe down, and opens wide with a swipe up. When the GPS is too vague to follow, the app says so.
+While walking, the map is the whole screen. The top is only for reading, and stays silent until there is something to say. The bottom is for touching: the buttons, and a row of tags (sights, art, cafés, food, bars, shops). Tap one when you want something, food for example: a sheet rises below the tags with what is open first, nearest first, and how much there is to discover on the way. **All** stays in place and sets everything back. Tap a place to see the way, then **Take me there**. The app never guesses what you need. Every sheet closes with a swipe down, and opens wide with a swipe up. When the GPS is too vague to follow, the app says so.
 
-**Pause** whenever a place deserves more time: nothing touches you, the clock waits, and the map stays as it is. A walk is ended from there too. The phone's back gesture goes one step back inside the app; during a walk it pauses. The camera opens in a sheet over the walk: take the picture, then keep it or go back and take it again. Pictures come out like those of a thermal-printer camera, one black dot for every pixel of the screen, and mark the place you are at or a find of your own. A find is called after its street and keeps its GPS position. At home, in the finished walk, you can give it a name of its own and a sentence, move it, mark it as shareable or remove it; until then it is private. Nothing is shared yet: the mark only records your choice. Finished walks can be opened again; tap a place to find it on the map.
+**Pause** whenever a place deserves more time: nothing touches you, the clock waits, and the map stays as it is. The tags still work, and a walk is ended from there too, where the settings are as well. The phone's back gesture goes one step back inside the app; during a walk it pauses. The camera opens in a sheet over the walk: take the picture, then keep it or go back and take it again. Pictures come out like those of a thermal-printer camera, one black dot for every pixel of the screen, and mark the place you are at or a find of your own. A find is called after its street and keeps its GPS position. At home, in the finished walk, you can give it a name of its own and a sentence, move it, mark it as shareable or remove it; until then it is private. Nothing is shared yet: the mark only records your choice. Finished walks can be opened again; tap a place to find it on the map.
 
 ## Run it
 
-Any static host over HTTPS works, such as GitHub Pages. Location and vibration need a phone; vibration works in Chrome on Android, not on iPhone. Keep the page open while walking: **Pocket** blacks out the screen and ignores accidental taps.
+Any static host over HTTPS works, such as GitHub Pages. Location and vibration need a phone; vibration works in Chrome on Android, not on iPhone. Keep the page open while walking: the lock blacks out the screen and ignores accidental taps.
 
     python3 -m http.server   # then open http://localhost:8000
     node tests/test.js
@@ -30,7 +30,7 @@ Each city has its own folder, `data/<country>/<city>/`, such as `data/es/valenci
 - `streets.json` and `osm-named.json`: downloaded, never written by hand (see The map).
 - `RULES` in `js/core.js`: how close, how often, and how poor the GPS may be before it stays silent.
 
-The settings hold a switch that turns everything dark for the evening (prints stay on white paper), and one that hides the places that are not open now. That one is off for now, so every place shows at any hour while testing. The settings open from the first screen and from the map.
+The settings hold a switch that turns everything dark for the evening (prints stay on white paper), and one that hides the places that are not open now. That one is off for now, so every place shows at any hour while testing. The settings open from the first screen and from a pause.
 
 ## Sharing an address with other apps
 

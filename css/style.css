@@ -64,14 +64,27 @@ button.main,button.on{background:var(--ink);color:var(--paper)}
 .stage{flex:1;min-height:0;position:relative;touch-action:none}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none}
 .stage>button{position:absolute}
-.tl{left:var(--s2);top:calc(var(--s2) + var(--top))}.tr{right:var(--s2);top:calc(var(--s2) + var(--top))}.br{right:var(--s2);bottom:calc(var(--s2) + var(--soft))}
+.tl{left:var(--s2);top:calc(var(--s2) + var(--top))}
 .sheet{flex:none;position:relative;margin-top:calc(-1*var(--soft));max-height:62vh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:var(--paper);color:var(--ink);border:0 solid var(--ink);border-top-width:var(--line);border-radius:var(--soft) var(--soft) 0 0;padding:20px var(--s3) var(--s2)}
 .sheet.half{height:46vh;display:flex;flex-direction:column;overflow:hidden;padding:0}
 .grab{flex:none;padding:8px var(--s3) 12px;touch-action:none;cursor:grab}
 .grab::before,.lens::before{content:'';display:block;width:40px;height:4px;border-radius:var(--pill);background:var(--ink);opacity:.35;margin:0 auto 10px}
 .grab .head{margin:0}
 .body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 var(--s3) calc(var(--s3) + var(--foot))}
-.strip{display:flex;gap:var(--s1);overflow-x:auto;scrollbar-width:none;margin:12px calc(-1*var(--s3)) 0;padding:0 var(--s3);touch-action:pan-x}.strip::-webkit-scrollbar{display:none}.strip button{flex:none;min-height:38px;padding:0 14px;font-size:var(--small)}
+
+/* 7b. The walk: the map is the whole screen. The top is for reading (.read: no line, no box, nothing to tap), the bottom for touching (.lift):
+   the buttons, then the tags, both straight on the map, then a sheet that rises below them and lifts them. */
+.read{position:absolute;inset:0 0 auto;padding:calc(20px + var(--top)) var(--s3) 44px;background:linear-gradient(var(--paper) 62%,transparent);pointer-events:none}.read p{margin-top:4px}.read p:empty{display:none}
+.read.none{opacity:0;visibility:hidden}
+.lift{position:absolute;inset:auto 0 0;pointer-events:none;user-select:none;-webkit-user-select:none}.lift>.sheet,.over>:not(i),.tags>*{pointer-events:auto}
+.over{display:flex;align-items:center;gap:var(--s1);padding:0 var(--s2) 14px}.over i{flex:1}.over .row{flex-wrap:nowrap}.over button:not(.round){padding:0 12px}
+.lift:has(>.sheet[hidden]){padding-bottom:var(--foot)}
+.tags{display:flex;align-items:center;padding:0 0 14px var(--s2);touch-action:pan-x}.tags button{flex:none;min-height:40px;padding:0 14px;font-size:var(--small)}
+.strip{flex:1;min-width:0;display:flex;gap:var(--s1);overflow-x:auto;scrollbar-width:none;padding:0 var(--s2) 0 var(--s1);touch-action:pan-x;-webkit-mask:linear-gradient(to right,transparent,#000 var(--s1));mask:linear-gradient(to right,transparent,#000 var(--s1))}.strip::-webkit-scrollbar{display:none}
+.lift>.sheet{height:42dvh;max-height:none;margin:0;padding:0;display:flex;flex-direction:column;overflow:hidden}.lift>.sheet.one{height:auto;max-height:60dvh}
+.lift .list:first-child>.item:first-child{border-top-color:transparent}
+.browsing>.read,.shooting>:is(.read,.lift){display:none}
+@media(prefers-reduced-motion:no-preference){.read{transition:opacity .5s,visibility .5s}}
 
 /* 8. Cards: one place to go on each, swiped through; the one in the middle is chosen. .top is the head of a screen that does not scroll */
 .top{flex:none;display:flex;align-items:center;gap:var(--s1);padding:calc(14px + var(--top)) var(--s3) 10px}
@@ -104,11 +117,10 @@ button.main,button.on{background:var(--ink);color:var(--paper)}
 .foot{width:100%;display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
 .shutter{width:60px;height:60px;padding:0;border-radius:50%;border-width:3px}
 .shutter::after{content:'';width:46px;height:46px;border-radius:50%;background:var(--ink)}.shutter:active::after{width:38px;height:38px}.shutter:disabled{opacity:.35}
-.browsing>:is(.sheet:not(#places),.dock),.browsing .stage>button{display:none}
-.shooting>:is(.sheet:not(.lens),.dock),.shooting .stage>button{display:none}
+#walk>.lens{position:absolute;inset:auto 0 0;margin:0}
 
 /* What only one screen has */
-#t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#state:empty{display:none}
+#state:empty{display:none}
 #needle{font-size:180px;line-height:1;width:1.2em;margin:0 auto;text-align:center}
 #pocket{background:#000;color:dimgray;display:flex;align-items:flex-end;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none}
 #settings{z-index:6}#north{z-index:7}#pocket{z-index:9}

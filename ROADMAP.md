@@ -29,6 +29,14 @@ Both are now in `tests/test.js`: a chosen neighbourhood, and a way to every plac
 
 **Good when:** on the street, from the list to walking the right way takes two taps, and the lead holds until arrival with the screen on.
 
+The walking screen, redrawn in release 37 (version B of the prototype was chosen):
+
+- [x] The map is the whole screen. The top is only for reading, the bottom for touching. A sheet appears only for things you can act on, below the buttons.
+- [x] Tags straight on the map, "All" fixed. They work in a pause too: that is when you look for food.
+- [x] Being led does not hide the rest: other places stay on the map and are said in words, never as a touch.
+- [ ] Tried on a phone, on a real walk.
+- [ ] More places to eat: Ruzafa has three.
+
 ## Step 2. A phone in the pocket (thin Android app)
 
 What went wrong: being led stopped when the screen went off. A web page is put to sleep by Android then: no position, no touches. No web fix exists. "Pocket" only works around it by keeping the screen on, black.
