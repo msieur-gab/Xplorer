@@ -38,7 +38,7 @@ Every GitHub Pages site of one account shares the same browser storage. This app
 
 Streets come from OpenStreetMap, in each city's `streets.json`: every street is its kind (`residential`, `footway`…) followed by its points. The **Refresh streets** action downloads them again, for every city, from the boxes in each `city.json`. It also runs by itself when a `city.json` or `data/cities.json` changes. Locally: `node tools/fetch-osm.mjs`, or `node tools/fetch-osm.mjs de/munich` for one city.
 
-The app draws them itself, in black on white and the greys between. Main streets are heavier than streets, and streets heavier than alleys and paths. Your walk carries a light: the streets it touched are in ink, the city around them shows in grey, weaker and weaker, and beyond about 320 metres the unexplored is invisible. A finished walk looks the same. When you are led somewhere, the way ahead is lit too. Hold the map to see every street in ink.
+The app draws them itself, in black on white and the greys between. Main streets are heavier than streets, and streets heavier than alleys and paths. Your walk carries a light: the streets it touched are in ink, the city around them shows in grey, weaker and weaker, and beyond about 320 metres the unexplored is invisible. A finished walk looks the same. There the map stays in place and a sheet over its foot tells the walk: tap a place, on the map or in the sheet, and the map goes to it. When you are led somewhere, the way ahead is lit too. Hold the map to see every street in ink.
 
 ### Adding a city
 
@@ -54,3 +54,7 @@ A phone keeps the cities it has opened, so it works offline there. The drawing i
 Your position, walks and pictures stay on the phone. A picture is kept as a dotted print, with the photo behind it at up to 2048 pixels. Nothing is sent anywhere: streets and places are part of the app.
 
 Streets © OpenStreetMap contributors, ODbL. Most places are positioned from OpenStreetMap, a few are approximate; opening hours were checked on 27 December 2026.
+
+## The look
+
+Every screen is made of the same few parts: pills, rows, switches, forms, sheets. How they look is in `css/style.css`, how they are made is in `js/ui.js`, and `design.html` shows them all. A new screen uses these; a new size or shape is added there, never on one screen.

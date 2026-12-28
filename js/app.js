@@ -1,4 +1,5 @@
 const $ = id => document.getElementById(id);
+const { el, button, item, choice, calm, twice, glide, fingers } = UI;
 const { xy, dist, side, compass, nearest, far, choose, snap, RULES } = Core;
 const TOUCH = { left: [180], right: [180, 160, 180], ahead: [90, 110, 90, 110, 90], here: [900], back: [350, 250, 350] };
 let INK = '#000', PAPER = '#fff';
@@ -7,8 +8,6 @@ let places = [], segs = [], known = new Float32Array(0), hours = 2, W = null, wh
 const touch = k => navigator.vibrate?.(TOUCH[k]);
 const show = id => { ['home', 'walk', 'sum'].forEach(s => $(s).hidden = s !== id); guard(); };
 const wide = () => ({ span: 240, x: 0, y: 0 });                          // the usual view of a walk, in metres across
-// A row of a list: what it is, something about it, and what a tap does.
-function item(name, about, pick) { const b = document.createElement('button'), s = document.createElement('small'); b.textContent = name; s.textContent = about; b.append(s); b.onclick = pick; return b; }
 // The card is settled completely before the map is drawn, because its height decides the height of the map.
 const say = (t, d = '', rate = false, offer = '') => {
   $('t').textContent = t; $('d').textContent = d; $('d').hidden = !d; $('rate').hidden = !rate;
@@ -77,6 +76,7 @@ function smooth(run) {
   for (let k = 0; k < 2; k++) { const b = [a[0]]; for (let i = 1; i < a.length; i++) { const p = a[i - 1], q = a[i]; b.push([p[0] * .75 + q[0] * .25, p[1] * .75 + q[1] * .25], [p[0] * .25 + q[0] * .75, p[1] * .25 + q[1] * .75]); } if (a.length > 1) b.push(a.at(-1)); a = b; }
   return a;
 }
+// fit: where to look, { x, y, span, far }, for a finished walk; without it, the live view around the walker
 function paint(cv, all, fit, W, known, pick) {
   const r = cv.getBoundingClientRect(), k = devicePixelRatio || 1;
   if (!r.width || !W) return;
@@ -86,17 +86,13 @@ function paint(cv, all, fit, W, known, pick) {
   c.strokeStyle = c.fillStyle = INK; c.lineCap = c.lineJoin = 'round';
   const tr = W.trail; if (!tr.length) return;
   let cx, cy, s, q = 0, far = LOOK.light[1];
-  if (fit) {
-    const X = tr.map(p => p[0]), Y = tr.map(p => p[1]), a = Math.min(...X), b = Math.max(...X), d = Math.min(...Y), e = Math.max(...Y);
-    cx = (a + b) / 2; cy = (d + e) / 2; far = Math.max(130, Math.min(far, Math.max(b - a, e - d) * 0.4));       // a short walk has a smaller light, and the frame leaves room for it to fade
-    s = Math.min(r.width / (b - a + far * 1.9), r.height / (e - d + far * 1.9));
-    if (pick) { [cx, cy] = pick.xy; s = Math.max(s, Math.min(r.width, r.height) / 320); }              // one place: come close enough to recognise the corner
+  if (fit) { cx = fit.x; cy = fit.y; far = fit.far; s = Math.min(r.width, r.height) / fit.span;
   } else { [cx, cy] = tr.at(-1); cx += view.x; cy += view.y; s = Math.min(r.width, r.height) / view.span; q = W.rot * Math.PI / 180; far = Math.max(far, Math.min(60 / s, LOOK.light[2])); }
   const cos = Math.cos(q), sin = Math.sin(q);
   const P = p => { const x = (p[0] - cx) * s, y = (p[1] - cy) * s; return [r.width / 2 + x * cos - y * sin, r.height / 2 - x * sin - y * cos]; };
   const led = !fit && W.lead;
   // How much ink each step of street gets, in a few shades. Neighbouring steps of one street in one shade make one line.
-  const way = led && W.goal && beside(W.route, W.goal), halo = all || led ? 0 : fit ? +!!pick : ease(view.span, ...LOOK.halo);
+  const way = led && W.goal && beside(W.route, W.goal), halo = all || led ? 0 : ease((fit ?? view).span, ...LOOK.halo);
   const reach = Math.hypot(r.width, r.height) / 2 / s + 15, SHADES = 24;            // skip what is off the screen
   const I = rgb(INK), Q = rgb(PAPER), grey = n => `rgb(${I.map((v, j) => Math.round(Q[j] + (v - Q[j]) * n / SHADES)).join(',')})`;
   const lines = new Map(); let last = -2, run = null;
@@ -190,7 +186,7 @@ function frame() {
   if (view.mine) return; const m = W.lead && W.goal ? dist(W.trail.at(-1), W.goal) * 2.5 : 0;
   view.span = W.lead && W.goal ? [130, 180, 240, 340, 480, 700, 1000, 1500, 2200, 3000, 4200].find(n => n >= m) ?? 6000 : 240;
 }
-const draw = () => { if (!W) return; turnMap(); frame(); paint($('map'), whole, false, W, known); marks(); };
+const draw = () => { if (!W) return; turnMap(); frame(); paint($('map'), whole, null, W, known); marks(); };
 
 // ---- where to: a neighbourhood gives you a direction, not a route. Everything on the way still counts.
 // A city you pick stays until the page is opened again; a real walk always goes by where you are.
@@ -206,7 +202,7 @@ function gate(k, pt, ms) {
 }
 const inside = (k, pt) => places.some(p => p.area === k && dist(p.xy, pt) < 200);
 function chips(box, list, pick) {
-  box.replaceChildren(...list.map(([k, t]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => pick(k); return b; }));
+  box.replaceChildren(...list.map(([k, t]) => button(t, () => pick(k))));
 }
 const land = c => new Intl.DisplayNames(['en'], { type: 'region' }).of(c.id.split('/')[0].toUpperCase());   // the folder says the country: es is Spain
 const kmTo = c => Math.hypot((spotLL[0] - c.centre[0]) * 110.6, (spotLL[1] - c.centre[1]) * 111.3 * Math.cos(c.centre[0] * Math.PI / 180));
@@ -219,15 +215,15 @@ function whereTo() {
   });
   if (spot) rows.sort((a, b) => a.m - b.m);
   const row = (name, about, k) => { const b = item(name, about, () => { area = k; whereTo(); }); b.classList.toggle('on', k === area); return b; };
-  const areas = document.createElement('div'); areas.className = 'pick';
+  const areas = el('div', 'list pick');
   areas.append(...rows.map(r => row(r.name, r.about, r.k)), row(`Anywhere in ${city?.name}`, 'Start where you are, and see what comes.', null));
   const town = c => {
     const m = spotLL && kmTo(c), names = Object.values(c.areas), b = item(c.name, `${m === null ? '' : m < 15 ? 'You are here. ' : `${Math.round(m)} km away. `}${names.length} ${names.length === 1 ? 'neighbourhood' : 'neighbourhoods'} to explore.`,
-      () => { chosen = true; enter(c.id).then(whereTo, () => { $('state').textContent = `${c.name} could not load. Try again while online.`; }); });
-    b.className = 'town'; b.setAttribute('aria-expanded', c === city); return c === city ? [b, areas] : [b];
+      () => { chosen = true; enter(c.id).then(whereTo, () => { $('state').textContent = `${c.name} could not load. Try again while online.`; }); }, 'large');
+    b.setAttribute('aria-expanded', c === city); return c === city ? [b, areas] : [b];
   };
   const lands = Map.groupBy ? Map.groupBy(cities, land) : cities.reduce((m, c) => m.set(land(c), [...m.get(land(c)) ?? [], c]), new Map());
-  $('lands').replaceChildren(...[...lands].flatMap(([name, list]) => { const h = document.createElement('h2'); h.className = 'land'; h.textContent = name; return [h, ...list.flatMap(town)]; }));
+  $('lands').replaceChildren(...[...lands].flatMap(([name, list]) => [el('h3', 'part', name), ...list.flatMap(town)]));
 }
 // Your position is only read here if you already allowed it; nothing pops up.
 function locate() {
@@ -368,7 +364,7 @@ function stay() {
   bar(); $('t').textContent = here()?.name ?? 'Paused'; $('d').hidden = false;
   $('d').textContent = W.near.length ? 'Take your time. Also close by:' : 'Take your time. Nothing else' + (RULES.openOnly ? ' is open' : '') + ' close by.';
   $('rate').hidden = $('point').hidden = true; $('stay').hidden = false;
-  $('near').replaceChildren(...W.near.map(p => item(p.name, ` ${far(p.m)}. ${p.text}`, () => go(p))));
+  $('near').replaceChildren(...W.near.map(p => item(p.name, `${far(p.m)}. ${p.text}`, () => go(p))));
   chips($('others'), Object.entries(city.areas).filter(([k]) => k !== W.area), k => { W.held = null; W.area = k; W.log.push({ t: Date.now(), e: 'area', id: k }); go(); });
   draw();
 }
@@ -408,7 +404,7 @@ $('seek').onclick = () => {
   $('hints-t').textContent = `To discover in ${city.areas[k]}`;
   $('hints-l').replaceChildren(...list.map(({ p, m }) => {
     const t = Core.isOpen(p, ms) ? until(p, ms) : 'closed';
-    return item(hintOf(p), ` ${far(m)} to the ${compass(pt, p.xy)}${t === null ? '' : t === 'closed' ? ', not open now' : `, until ${hhmm(t)}`}.`, () => { $('hints').close(); take(p, 'hint'); });
+    return item(hintOf(p), `${far(m)} to the ${compass(pt, p.xy)}${t === null ? '' : t === 'closed' ? ', not open now' : `, until ${hhmm(t)}`}.`, () => { $('hints').close(); take(p, 'hint'); });
   }));
   $('hints-none').hidden = list.length > 0; $('hints').showModal();
 };
@@ -440,25 +436,17 @@ $('cam').onchange = async () => {
     if (!W) return Print.drop(key); s.done = Date.now(); let p = shown(s.at); const made = !p;
     if (!p) { p = { id: 'own-' + Date.now(), own: true, name: 'A find of your own', text: '', xy: s.at ?? W.trail.at(-1), gps: s.gps ?? W.gps, unsure: !s.at || undefined, share: false, t: Date.now() }; W.found.push(p); s.p = p; }
     (p.prints ??= []).push(key); fresh = { p, key, made }; calm($('bin')); keep(true); draw();
-    const i = await Print.image(key); $('fresh').replaceChildren(i, ...await behind(i, key)); $('about').replaceChildren(...p.own ? [form(p, () => keep(true), s)] : []); $('paper').hidden = false; $('paper').scrollTop = 0;
+    const i = await Print.image(key); $('fresh').replaceChildren(i, await behind(i, key)); $('about').replaceChildren(...p.own ? [form(p, () => keep(true), s)] : []); $('paper').hidden = false; $('paper').scrollTop = 0;
   } catch { $('d').hidden = false; $('d').textContent = 'That picture could not be printed. Try another one.'; }
 };
 // Tap a print to see the photo behind it, tap again for the print. The photo can also go to the phone's own pictures.
 async function behind(i, key) {
-  const src = await Print.photo(key); if (!src) return [];
-  const s = document.createElement('button'), a = document.createElement('a'), print = i.src, w = i.style.width; s.className = 'plain small'; s.textContent = 'See the photo';
-  a.className = 'small save'; a.textContent = 'Save the photo'; a.href = src; a.download = `xplorer-${key.split('/')[1]}.jpg`;
-  s.onclick = i.onclick = () => { const on = i.src === print; i.src = on ? src : print; i.style.width = on ? '100%' : w; i.style.imageRendering = on ? 'auto' : ''; s.textContent = on ? 'See the print' : 'See the photo'; };
-  const row = document.createElement('div'); row.className = 'photo'; row.append(s, a); return [row];
+  const src = await Print.photo(key), row = el('div', 'row'); if (!src) return row;
+  const print = i.src, w = i.style.width, a = el('a', 'button quiet', 'Save the photo'); a.href = src; a.download = `xplorer-${key.split('/')[1]}.jpg`;
+  const s = button('See the photo', () => { const on = i.src === print; i.src = on ? src : print; i.style.width = on ? '100%' : w; i.style.imageRendering = on ? 'auto' : ''; s.textContent = on ? 'See the print' : 'See the photo'; }, 'quiet');
+  i.onclick = s.onclick; row.append(s, a); return row;
 }
-// Removing asks for a second tap, so nothing is lost by accident.
 let fresh = null;
-const calm = b => { clearTimeout(b.wait); b.sure = false; b.textContent = b.dataset.say; };
-function twice(b, label, act) {
-  b.dataset.say = label; calm(b);
-  b.onclick = () => { if (b.sure) { calm(b); return act(); } b.sure = true; b.textContent = 'Tap again to remove'; b.wait = setTimeout(() => calm(b), 3000); };
-  return b;
-}
 function unprint(p, key) { Print.drop(key); p.prints = p.prints.filter(k => k !== key); }
 twice($('bin'), 'Remove this picture', () => {
   $('paper').hidden = true; if (!fresh || !W) return;
@@ -468,18 +456,15 @@ twice($('bin'), 'Remove this picture', () => {
 
 // A find of your own has a name, a sentence and an exact position. It is private until you say otherwise.
 function form(p, done, shot) {
-  const f = document.createElement('div'), field = (label, key, max) => {
-    const l = document.createElement('label'), i = document.createElement('input'); l.textContent = label; i.maxLength = max; i.value = key === 'name' && p.name === 'A find of your own' ? '' : p[key];
-    i.placeholder = key === 'name' ? 'A find of your own' : 'One sentence for whoever comes next'; i.oninput = () => { p[key] = i.value.trim() || (key === 'name' ? 'A find of your own' : ''); done(p); }; l.append(i); return l;
+  const field = (label, key, max) => {
+    const i = el('input'); i.maxLength = max; i.value = key === 'name' && p.name === 'A find of your own' ? '' : p[key];
+    i.placeholder = key === 'name' ? 'A find of your own' : 'One sentence for whoever comes next'; i.oninput = () => { p[key] = i.value.trim() || (key === 'name' ? 'A find of your own' : ''); done(p); }; return el('label', '', label, i);
   };
-  const row = document.createElement('div'); row.className = 'row';
-  const kinds = [['Private', false], ['Can be shared', true]].map(([t, v]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { p.share = v; mark(); done(p); }; b.v = v; return b; });
-  const mark = () => kinds.forEach(b => { b.classList.toggle('on', b.v === !!p.share); b.setAttribute('aria-pressed', b.v === !!p.share); }); mark(); row.append(...kinds);
-  const g = document.createElement('p'), tell = () => {
+  const g = el('p', 'small'), tell = () => {
     const [la, lo, err] = p.gps ?? [...Core.geo(p.xy).map(v => +v.toFixed(5)), 20];
     g.textContent = p.unsure ? 'Position not certain yet. Stay a moment, or move it on the map later.' : `${la}, ${lo}, ${err ? `within ${err} m` : 'placed by you'}`;
-  }; g.className = 'small'; tell(); if (shot) shot.tell = tell;
-  f.className = 'form'; f.append(field('Name', 'name', 60), field('What is here', 'text', 160), row, g); return f;
+  }; tell(); if (shot) shot.tell = tell;
+  return el('div', 'form stack', '', field('Name', 'name', 60), field('What is here', 'text', 160), choice(el('div', 'row'), [[false, 'Private'], [true, 'Can be shared']], !!p.share, v => { p.share = v; done(p); }), g);
 }
 $('dry').onclick = () => { $('paper').hidden = true; };
 
@@ -513,7 +498,7 @@ function stop() {
 
 // ---- controls
 document.querySelectorAll('[data-try]').forEach(b => b.onclick = () => touch(b.dataset.try));
-$('times').onclick = e => { if (!e.target.dataset.h) return; hours = +e.target.dataset.h; [...$('times').children].forEach(b => b.classList.toggle('on', b === e.target)); };
+choice($('times'), [[1, '1 h'], [2, '2 h'], [3, '3 h'], [0, 'Any time']], hours, h => { hours = h; });
 $('go').onclick = () => {
   if (!navigator.geolocation) return $('state').textContent = 'This browser cannot read your position.';
   begin(false); listen();
@@ -538,86 +523,82 @@ $('rate').onclick = e => { const r = e.target.dataset.r; if (!r) return; W.log.p
 $('pk').onclick = () => { $('pocket').hidden = false; };
 let hold; $('pocket').onpointerdown = () => hold = setTimeout(() => $('pocket').hidden = true, 900);
 $('pocket').onpointerup = $('pocket').onpointercancel = () => clearTimeout(hold);
-$('pocket').oncontextmenu = $('map').oncontextmenu = e => e.preventDefault();
-// The map: tap to see the neighbourhood, tap again to come back. Pinch to zoom, drag to look, hold for every street.
-const fingers = new Map(); let press, moved = false, gap = 0;
-const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
-$('map').onpointerdown = e => {
-  $('map').setPointerCapture?.(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]);
-  if (fingers.size === 1) { moved = false; press = setTimeout(() => { if (!moved) { whole = true; draw(); } }, 450); } else { clearTimeout(press); moved = true; gap = spread(); }
-};
-$('map').onpointermove = e => {
-  const o = fingers.get(e.pointerId); if (!o || !W?.trail.length) return;
-  const dx = e.clientX - o[0], dy = e.clientY - o[1];
-  if (fingers.size === 1 && !moved && Math.hypot(dx, dy) < 9) return;
-  clearTimeout(press); moved = true; fingers.set(e.pointerId, [e.clientX, e.clientY]);
-  const r = $('map').getBoundingClientRect(), s = Math.min(r.width, r.height) / view.span, q = W.rot * Math.PI / 180, n = fingers.size, u = dx / s / n, v = -dy / s / n;
-  view.mine = true; view.x -= u * Math.cos(q) + v * Math.sin(q); view.y -= -u * Math.sin(q) + v * Math.cos(q);
-  if (n === 2) { const g = spread(); view.span = Math.max(90, Math.min(6000, view.span * gap / (g || 1))); gap = g; }
-  draw();
-};
-$('map').onpointerup = $('map').onpointercancel = e => {
-  if (!fingers.delete(e.pointerId)) return; clearTimeout(press);
-  if (whole) { whole = false; return draw(); }
-  if (moved || e.type === 'pointercancel') return;
-  view = view.mine ? wide() : { span: 900, x: 0, y: 0, mine: true }; draw();
-};
+$('pocket').oncontextmenu = e => e.preventDefault();
+// Dragging and pinching move any view: the live one, or the one of a finished walk.
+function shift(v, cv, dx, dy, ratio, rot = 0) {
+  const r = cv.getBoundingClientRect(), s = Math.min(r.width, r.height) / v.span, q = rot * Math.PI / 180, u = dx / s, w = -dy / s;
+  v.x -= u * Math.cos(q) + w * Math.sin(q); v.y -= -u * Math.sin(q) + w * Math.cos(q); v.span = Math.max(90, Math.min(6000, v.span * ratio));
+}
+// The live map: tap to see the neighbourhood, tap again to come back.
+fingers($('map'), {
+  move(dx, dy, ratio) { if (!W?.trail.length) return; view.mine = true; shift(view, $('map'), dx, dy, ratio, W.rot); draw(); },
+  tap() { view = view.mine ? wide() : { span: 900, x: 0, y: 0, mine: true }; draw(); },
+  hold(on) { whole = on; draw(); }
+});
 
-// ---- looking back
+// ---- looking back: the map stays, a sheet tells the walk. Tap a place, on either, and the map goes to it
 let open = null;
 const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }), clock = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const length = w => { let m = 0; w.trail.forEach((p, i) => { if (i) m += dist(p, w.trail[i - 1]); }); return (m / 1000).toFixed(1) + ' km'; };
 const count = w => `${w.found.length} ${w.found.length === 1 ? 'place' : 'places'}`;
+const mine = p => p.own || p.id.startsWith('own-');
 function album(w, past) {
   if ((w.city ?? FIRST) !== city.id) return enter(w.city ?? FIRST).then(() => album(w, past), () => {});
   const near = new Float32Array(segs.length).fill(Infinity); w.trail.forEach(pt => reveal(pt, near));
-  open = { w, near, pick: null, past }; show('sum'); $('sum').scrollTop = 0;
-  $('save').hidden = past; $('del').hidden = !past; calm($('del'));
-  $('list').replaceChildren(...w.found.map(p => {
-    const li = document.createElement('li'), b = document.createElement('button'), d = document.createElement('div');
-    b.className = 'fold'; b.textContent = p.name; b.setAttribute('aria-expanded', 'false'); d.hidden = true; b.onclick = () => look(open.pick === p ? null : p); li.append(b, d); return li;
-  }));
+  open = { w, near, past, pick: null, move: null, cam: null }; show('sum');
+  $('stats').textContent = day(w.t0); $('stats2').textContent = `${clock(w.t0)}. ${length(w)}, ${count(w)}.`;
+  $('again').hidden = $('save').hidden = past; $('del').hidden = !past; calm($('del'));
+  $('list').replaceChildren(...w.found.map(p => item(p.name, `${clock(p.t)}${p.prints?.length ? `, ${p.prints.length} ${p.prints.length === 1 ? 'picture' : 'pictures'}` : ''}`, () => look(p))));
   look(null);
 }
-async function look(p) {
-  const { w, near } = open; open.pick = p; $('stats').textContent = total(w); open.move = null; open.P = paint($('smap'), false, true, w, near, p);
-  [...$('list').children].forEach((li, i) => { const on = w.found[i] === p; li.firstChild.setAttribute('aria-expanded', on); li.lastChild.hidden = !on; });
-  if (!p) return; const d = $('list').children[w.found.indexOf(p)].lastChild; if (d.childNodes.length) return;
-  const t = document.createElement('p'); t.textContent = `${clock(p.t)}. ${p.text}`; d.append(t);
-  if (p.own || p.id.startsWith('own-')) {
-    t.textContent = `${clock(p.t)}.`;
-    d.append(form(p, () => { $('list').children[w.found.indexOf(p)].firstChild.textContent = p.name; store(w); }));
-  }
-  for (const k of p.prints ?? []) { const i = await Print.image(k); if (!i) continue;
-    const b = document.createElement('button'); b.className = 'plain small'; const more = await behind(i, k); d.append(i, ...more, twice(b, 'Remove this picture', () => { unprint(p, k); store(w); i.remove(); more.forEach(x => x.remove()); b.remove(); }));
-    if (!p.own && !p.id.startsWith('own-')) {
-      const o = document.createElement('button'); o.className = 'plain small'; o.textContent = 'Taken somewhere else'; d.append(o);
-      o.onclick = () => {
-        const n = { id: 'own-' + Date.now(), own: true, name: 'A find of your own', text: '', xy: [...p.xy], unsure: true, share: false, t: +k.split('/')[1] || p.t, prints: [k] };
-        p.prints = p.prints.filter(x => x !== k); w.found.splice(w.found.indexOf(p) + 1, 0, n); store(w); album(w, open.past); look(n).then(() => moving(n));
-      };
-    }
-  }
-  if (p.own || p.id.startsWith('own-')) {
-    const b = document.createElement('button'), v = document.createElement('button'); b.className = v.className = 'plain small'; v.textContent = 'Move it on the map'; v.onclick = () => moving(p);
-    d.append(v, twice(b, 'Remove this find', () => { p.prints?.forEach(Print.drop); w.found = w.found.filter(x => x !== p); store(w); album(w, open.past); }));
-  }
+// The whole walk in view, with room around it for its light to fade.
+function entire(w) {
+  const r = $('smap').getBoundingClientRect(), X = w.trail.map(p => p[0]), Y = w.trail.map(p => p[1]), a = Math.min(...X), b = Math.max(...X), d = Math.min(...Y), e = Math.max(...Y);
+  const far = Math.max(130, Math.min(LOOK.light[1], Math.max(b - a, e - d) * 0.4));                 // a short walk has a smaller light
+  return { x: (a + b) / 2, y: (d + e) / 2, far, span: Math.min(r.width, r.height) * Math.max((b - a + far * 1.9) / r.width, (e - d + far * 1.9) / r.height) };
 }
-const total = w => `${day(w.t0)}, ${length(w)}, ${count(w)}.`;
-function moving(p) { open.move = p; $('stats').textContent = 'Tap the map where it really was.'; $('sum').scrollTo({ top: 0, behavior: 'smooth' }); }
-function store(w) { const all = read(PAST) ?? [], i = all.findIndex(x => x.t0 === w.t0); if (i >= 0) { all[i] = slim(w); write(PAST, all); } }
-$('smap').onclick = e => {
-  if (!open?.P) return; const r = $('smap').getBoundingClientRect(), at = [e.clientX - r.left, e.clientY - r.top], v = open.move;
-  if (v) {
-    v.xy = open.P.back(...at); v.gps = [...Core.geo(v.xy).map(n => +n.toFixed(6)), 0]; delete v.unsure; store(open.w);
-    $('list').children[open.w.found.indexOf(v)].lastChild.replaceChildren(); return look(v);
+const redraw = () => { if (open?.cam) open.P = paint($('smap'), whole, open.cam, open.w, open.near, open.pick); };
+function goTo(cam) { open.halt?.(); const o = open; o.close = cam.span < entire(o.w).span * 0.8; o.halt = glide(o.cam ?? cam, cam, c => { if (open !== o) return; o.cam = c; redraw(); }); }
+const closer = ([x, y]) => { const e = entire(open.w); goTo({ x, y, far: e.far, span: Math.min(280, e.span * 0.7) }); };
+function look(p) {
+  open.pick = p; open.move = null; $('overview').hidden = !!p; $('one').hidden = !p; $('story').scrollTop = 0;
+  if (!p) return goTo(entire(open.w));
+  closer(p.xy); tell(p);
+}
+// One place in the sheet: when, what, and its pictures.
+async function tell(p) {
+  const { w } = open, o = open, title = el('h2', '', p.name), body = el('div', 'stack');
+  $('one').replaceChildren(el('div', 'head', '', title, button('Whole walk', () => look(null))), body);
+  body.append(el('p', '', mine(p) ? `${clock(p.t)}.` : `${clock(p.t)}. ${p.text}`));
+  if (mine(p)) body.append(form(p, () => { title.textContent = $('list').children[w.found.indexOf(p)].firstChild.textContent = p.name; store(w); }));
+  for (const k of p.prints ?? []) {
+    const i = await Print.image(k); if (open !== o || o.pick !== p) return; if (!i) continue;
+    const box = el('div', '', '', i), acts = await behind(i, k);
+    acts.append(twice(button('', null, 'quiet'), 'Remove this picture', () => { unprint(p, k); store(w); box.remove(); }));
+    if (!mine(p)) acts.append(button('Taken somewhere else', () => {
+      const n = { id: 'own-' + Date.now(), own: true, name: 'A find of your own', text: '', xy: [...p.xy], unsure: true, share: false, t: +k.split('/')[1] || p.t, prints: [k] };
+      p.prints = p.prints.filter(x => x !== k); w.found.splice(w.found.indexOf(p) + 1, 0, n); store(w); album(w, o.past); look(n); moving(n);
+    }, 'quiet'));
+    box.append(acts); body.append(box);
   }
-  const n = open.w.found.map(p => [dist(open.P(p.xy), at), p]).sort((a, b) => a[0] - b[0])[0]; look(n && n[0] < 32 ? n[1] : null);
-  if (open.pick) $('list').children[open.w.found.indexOf(open.pick)].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-};
+  if (mine(p)) body.append(el('div', 'row', '', button('Move it on the map', () => moving(p)), twice(button('', null, 'quiet'), 'Remove this find', () => { p.prints?.forEach(Print.drop); w.found = w.found.filter(x => x !== p); store(w); album(w, o.past); })));
+}
+function moving(p) { open.move = p; $('one').prepend(el('p', '', 'Tap the map where it really was.')); $('story').scrollTop = 0; }
+function store(w) { const all = read(PAST) ?? [], i = all.findIndex(x => x.t0 === w.t0); if (i >= 0) { all[i] = slim(w); write(PAST, all); } }
+fingers($('smap'), {
+  move(dx, dy, ratio) { if (!open?.cam) return; open.halt?.(); shift(open.cam, $('smap'), dx, dy, ratio); open.close = true; redraw(); },
+  // A place opens. Anywhere else the map comes closer, and a second tap shows the whole walk again.
+  tap(...at) {
+    if (!open?.P) return; const v = open.move, to = open.P.back(...at);
+    if (v) { v.xy = to; v.gps = [...Core.geo(to).map(n => +n.toFixed(6)), 0]; delete v.unsure; store(open.w); return look(v); }
+    const n = open.w.found.map(p => [dist(open.P(p.xy), at), p]).sort((a, b) => a[0] - b[0])[0];
+    if (n && n[0] < 32) look(n[1]); else if (open.close) look(null); else closer(to);
+  },
+  hold(on) { whole = on; redraw(); }
+});
 function shelf() {
   const past = read(PAST) ?? [], live = read(LIVE); $('cont').hidden = !live || Date.now() - live.at > 4 * 3600e3; $('past').hidden = !past.length;
-  $('walks').replaceChildren(...past.map(w => { const li = document.createElement('li'), b = document.createElement('button'); b.className = 'fold'; b.textContent = `${day(w.t0)}, ${clock(w.t0)}. ${length(w)}, ${count(w)}`; b.onclick = () => album(w, true); li.append(b); return li; }));
+  $('walks').replaceChildren(...past.map(w => item(day(w.t0), `${clock(w.t0)}. ${length(w)}, ${count(w)}.`, () => album(w, true))));
 }
 $('cont').onclick = resume;
 twice($('del'), 'Delete this walk', () => {
@@ -648,11 +629,13 @@ function stepBack() {
   else if ($('hints').open) $('hints').close();
   else if (!$('paper').hidden) $('dry').onclick();
   else if (!$('pocket').hidden) return;                                  // in the pocket: nothing happens by accident
+  else if (open?.pick) look(null);
   else if (open) $('again').onclick();
   else if (W && !W.home) $('end').onclick();
   else if (W) stay();                                                    // a walk pauses, or goes on. It is ended with End walk only
 }
 addEventListener('popstate', () => { guarded = !!history.state?.xplorer; if (closing) closing = false; else if (!guarded) stepBack(); guard(); });
+$('leave').onclick = stepBack;
 document.addEventListener('click', guard);                             // after any button has done its work
 
 // ---- settings: a screen of its own, over the home screen or the map
@@ -677,7 +660,7 @@ function tint(dark) {
 $('dark').onclick = () => { const d = !document.documentElement.hasAttribute('data-dark'); write('xplorer-dark', d || null); tint(d); };
 tint(!!read('xplorer-dark'));
 new ResizeObserver(() => draw()).observe($('sight'));                 // whatever changes its size, the map is redrawn, never stretched
-addEventListener('resize', () => { draw(); open && look(open.pick); });
+new ResizeObserver(redraw).observe($('smap'));
 
 load(); shelf();
 // ---- version: new ones are saved quietly in the background. The page never reloads unless asked.
@@ -694,7 +677,7 @@ async function update(asked) {
     await reg?.update();
     for (let i = 0; i < 20 && !await saved(n); i++) await new Promise(r => setTimeout(r, 500));
     if (!await saved(n)) return asked && note('A new one is on its way. Try again in a few minutes.');
-    next = n; note(`Version ${n} is ready.`); $('check').textContent = 'Load it'; document.querySelector('#top .gear').classList.add('new');
+    next = n; note(`Version ${n} is ready.`); $('check').textContent = 'Load it'; document.querySelector('#home .gear').classList.add('new');
   } catch { if (asked) note('No connection to check.'); }
 }
 $('check').onclick = () => next ? location.reload() : update(true);

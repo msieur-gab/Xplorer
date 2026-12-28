@@ -11,53 +11,63 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<section id="home">
-<div id="scroll">
-<div id="top"><h1>Xplorer</h1><button class="round gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button></div>
+<svg hidden>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+</svg>
+<section id="home" class="screen split">
+<div class="page">
+<div class="head"><h1>Xplorer</h1><button class="round gear" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button></div>
 <p>Take any street you like. A touch tells you when something close is worth a look.</p>
 <div id="lands"></div>
-<div id="past" hidden><h2>Your walks</h2><ul id="walks"></ul></div>
+<div id="past" hidden><h2 class="part">Your walks</h2><div id="walks" class="list"></div></div>
 </div>
-<div id="dock">
+<div class="dock">
 <p class="small" id="state" aria-live="polite"></p>
-<div id="times" role="group" aria-label="Back here in"><span class="small">Back in</span><button data-h="1">1 h</button><button data-h="2" class="on">2 h</button><button data-h="3">3 h</button><button data-h="0">Any time</button></div>
-<button id="cont" hidden>Continue my walk</button>
-<button class="main" id="go">Start walking</button>
+<div id="times" class="row fill" role="group" aria-label="Back here in"><span class="small">Back in</span></div>
+<div class="row fill"><button id="cont" hidden>Continue</button><button class="main" id="go">Start walking</button></div>
 </div>
 </section>
-<section id="walk" hidden>
-<div id="sight"><canvas id="map" aria-label="Map of your walk"></canvas><button id="seek" hidden></button><button class="round gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button><button id="fab" class="shoot" aria-label="Take a picture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>
-<div id="card" aria-live="polite"><h2 id="t"></h2><p id="d"></p><button id="point" hidden>Take me there</button><div class="row" id="rate" hidden style="margin:0"><button data-r="good">Good</button><button data-r="noise">Noise</button></div><div id="stay" hidden><div id="near" class="list"></div><p class="small">Or head for another neighbourhood:</p><div class="row areas" id="others"></div></div></div>
-<div id="bar"><button id="pk">Pocket</button><button id="end">End walk</button><button id="pause">Pause</button></div>
+<section id="walk" class="screen split" hidden>
+<div class="stage" id="sight"><canvas id="map" aria-label="Map of your walk"></canvas><button id="seek" class="tl" hidden></button><button class="round gear tr" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button><button class="round big br shoot" aria-label="Take a picture"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg></button></div>
+<div class="sheet stack" aria-live="polite"><div><h2 id="t"></h2><p id="d"></p></div><button id="point" hidden>Take me there</button><div class="row" id="rate" hidden><button data-r="good">Good</button><button data-r="noise">Noise</button></div><div id="stay" class="stack" hidden><div id="near" class="list"></div><p class="small">Or head for another neighbourhood:</p><div class="row" id="others"></div></div></div>
+<div class="dock"><div class="row fill"><button id="pk">Pocket</button><button id="end">End walk</button><button id="pause">Pause</button></div></div>
 </section>
-<dialog id="hints"><h2 id="hints-t"></h2><p class="small">What is still to find. Choose one and you are led there; its name waits until you arrive.</p><div id="hints-l" class="list"></div><p id="hints-none" class="small" hidden>Nothing more to find here right now.</p><button class="main" id="hints-x">Close</button></dialog>
-<section id="settings" hidden>
-<div class="bar"><button class="round" id="back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1>Settings</h1></div>
+<dialog id="hints" class="sheet stack"><h2 id="hints-t"></h2><p class="small">What is still to find. Choose one and you are led there; its name waits until you arrive.</p><div id="hints-l" class="list"></div><p id="hints-none" class="small" hidden>Nothing more to find here right now.</p><div class="row fill"><button class="main" id="hints-x">Close</button></div></dialog>
+<section id="settings" class="screen split" hidden>
+<div class="page">
+<div class="head"><button class="round" id="back" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><h2>Settings</h2></div>
 <button class="switch" id="openonly" role="switch" aria-checked="false"><span>Only what is open now<small>Off: every place shows, at any hour.</small></span><i></i></button>
 <button class="switch" id="dark" role="switch" aria-checked="false"><span>Dark</span><i></i></button>
 <h2 class="part">What you will feel</h2>
 <p class="small">One touch: left. Two: right. Three: ahead. One long: you are there. Two long: time to drift back.</p>
-<div class="row"><button data-try="left">Left</button><button data-try="right">Right</button><button data-try="ahead">Ahead</button><button data-try="here">Here</button><button data-try="back">Back</button></div>
+<div class="row part"><button data-try="left">Left</button><button data-try="right">Right</button><button data-try="ahead">Ahead</button><button data-try="here">Here</button><button data-try="back">Back</button></div>
 <h2 class="part">On the map</h2>
 <p class="small">Tap to see the neighbourhood, pinch to zoom, drag to look around, hold for every street.</p>
 <h2 class="part">Try it out</h2>
-<div class="list"><button id="try">Check the compass</button><button id="demo">Watch a simulated walk</button></div>
+<div class="list"><button class="item" id="try">Check the compass</button><button class="item" id="demo">Watch a simulated walk</button></div>
 <h2 class="part">About</h2>
 <p class="small">Your walks and pictures stay on this phone. Streets © OpenStreetMap contributors.</p>
-<div id="ver" class="small"><span id="v"></span><button id="check">Check for updates</button></div>
+<div class="head part"><p id="v" class="small" style="flex:1"></p><button id="check">Check for updates</button></div>
+</div>
 </section>
-<section id="pocket" hidden><p class="small">Hold to wake</p></section>
-<section id="north" hidden><h1>Compass</h1><div id="needle" aria-hidden="true">↑</div><p id="compass" aria-live="off">Waiting for a signal…</p><p class="small">Hold the phone flat and turn around. The arrow should keep pointing north. If it drifts, move the phone in a figure of eight.</p><button class="main" id="ok">Done</button></section>
-<section id="paper" hidden><div id="fresh"></div><div id="about"></div><button class="main" id="dry">Done</button><button class="plain" id="bin">Remove this picture</button></section>
+<section id="pocket" class="screen" hidden><p class="small">Hold to wake</p></section>
+<section id="north" class="screen stack" hidden><h1>Compass</h1><div id="needle" aria-hidden="true">↑</div><p id="compass" aria-live="off">Waiting for a signal…</p><p class="small">Hold the phone flat and turn around. The arrow should keep pointing north. If it drifts, move the phone in a figure of eight.</p><div class="row fill"><button class="main" id="ok">Done</button></div></section>
+<section id="paper" class="screen stack" hidden><div id="fresh" class="feed"></div><div id="about"></div><div class="row fill"><button class="main" id="dry">Done</button></div><button class="quiet" id="bin">Remove this picture</button></section>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
-<section id="sum" hidden>
-<h1>Your walk</h1><canvas id="smap"></canvas><p id="stats"></p><ul id="list"></ul>
-<div class="row"><button id="save">Save the log</button><button id="del" hidden>Delete this walk</button><button id="again" class="main">Done</button></div>
+<section id="sum" class="screen split" hidden>
+<div class="stage"><canvas id="smap" aria-label="Map of this walk"></canvas><button class="round tl" id="leave" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button></div>
+<div class="sheet half" id="story">
+<div id="overview" class="stack"><div><h2 id="stats"></h2><p class="small" id="stats2"></p></div><div id="list" class="list"></div><div class="row"><button id="again" class="main">Done</button><button id="save">Save the log</button><button id="del" class="quiet">Delete this walk</button></div></div>
+<div id="one" class="stack" hidden></div>
+</div>
 </section>
 <script src="js/release.js"></script>
 <script src="js/core.js"></script>
 <script src="js/route.js"></script>
 <script src="js/print.js"></script>
+<script src="js/ui.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
