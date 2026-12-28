@@ -35,8 +35,8 @@ const Camera = (() => {
   }
   // What you saw is what you keep, the way up you held it: portrait or landscape.
   function take(video) {
-    const r = now.view.getBoundingClientRect(), w = video.videoWidth, h = video.videoHeight, k = Math.min(w / r.width, h / r.height), q = quarter(), cv = el('canvas'), c = cv.getContext('2d'), a = Math.round(r.width * k), b = Math.round(r.height * k);
-    cv.width = q ? b : a; cv.height = q ? a : b; c.translate(cv.width / 2, cv.height / 2); c.rotate(q * Math.PI / 2); c.drawImage(video, -w / 2, -h / 2);
+    const w = video.videoWidth, h = video.videoHeight, q = quarter(), cv = el('canvas'), c = cv.getContext('2d');
+    cv.width = q ? h : w; cv.height = q ? w : h; c.translate(cv.width / 2, cv.height / 2); c.rotate(q * Math.PI / 2); c.drawImage(video, -w / 2, -h / 2);
     navigator.vibrate?.(30); video.pause(); return develop(new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.92)));
   }
   async function develop(file) {

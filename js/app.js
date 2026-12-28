@@ -482,7 +482,10 @@ $('point').onclick = () => {
   if (W?.offer === 'stop') { W.log.push({ t: W.now, e: 'left', id: W.lead?.p?.id ?? 'home' }); drop(); W.last = W.now; return idle(); }
   if (W?.home && W.offer) take(W.offer === 'home' ? null : W.offer, true);
 };
-const awake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch {} };
+// The app stays upright, so the phone can be turned for a landscape picture. Installed, the manifest asks for it; this asks at once.
+const upright = () => { try { screen.orientation?.lock?.('portrait')?.catch(() => {}); } catch {} };
+upright();
+const awake = async () => { upright(); try { lock = await navigator.wakeLock?.request('screen'); } catch {} };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && W && !W.sim) awake(); });
 function stop() {
   if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; clearInterval(sim); lock?.release?.(); lock = null; $('pocket').hidden = true; Camera.close();

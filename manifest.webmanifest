@@ -1,1 +1,1 @@
-{"id":"/Xplorer/","name":"Xplorer","short_name":"Xplorer","start_url":"./","scope":"./","display":"standalone","background_color":"#ffffff","theme_color":"#ffffff","icons":[{"src":"icons/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}
+{"id":"/Xplorer/","name":"Xplorer","short_name":"Xplorer","start_url":"./","scope":"./","display":"standalone", "orientation": "portrait","background_color":"#ffffff","theme_color":"#ffffff","icons":[{"src":"icons/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}
