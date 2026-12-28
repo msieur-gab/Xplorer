@@ -36,7 +36,7 @@ $('buttons').append(el('div', 'row', '', button('Start walking', none, 'main'), 
 choice($('choice'), [[1, '1 h'], [2, '2 h'], [0, 'Any time']], 2, none);
 $('list').append(item('28 December', '10:12. 1.1 km, 1 place.', none), item('27 December', '18:40. 2.3 km, 4 places.', none));
 const rows = ['Ruzafa', 'El Carmen'].map((n, i) => item(n, `${i + 2}00 m to the north.`, () => rows.forEach((r, j) => r.classList.toggle('on', i === j)))); rows[0].classList.add('on'); $('pick').append(...rows);
-let still = false; const moment = () => still ? { paused: true, to: 'Mercat de Russafa', text: 'Paused. Take your time.' } : { a: -90, far: 'Now', text: 'Turn left', to: 'Mercat de Russafa' };
+let still = false; const moment = () => still ? { paused: true, to: 'Mercat de Russafa', far: 'Paused', text: 'Take your time.' } : { a: -90, far: 'Now', text: 'Turn left', to: 'Mercat de Russafa' };
 Glance.on($('glance'), { pause() { still = !still; Glance.show(moment()); }, shot: none, leave: none }); Glance.open(); Glance.show(moment());
 </script>
 </body>

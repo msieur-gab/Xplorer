@@ -640,7 +640,7 @@ $('rate').onclick = e => { const r = e.target.dataset.r; if (!r) return; W.log.p
 let again = false;                                                         // a picture taken from there goes back there
 function moment() {
   const pt = W.trail.at(-1), to = W.lead ? W.title : W.spot?.name, pass = W.aside && Date.now() < W.aside.until ? W.aside.t : '';
-  if (W.paused) return { paused: true, to, text: 'Paused. Take your time.' };
+  if (W.paused) return { paused: true, to, far: 'Paused', text: 'Take your time.' };
   if (W.lead) return W.weak ? { a: null, to, far: W.sign?.far, text: 'Finding you. Walk on, it comes back.' } : { ...W.sign, to, text: pass && W.sign?.far !== 'Now' ? pass : W.sign?.text };
   if (W.spot) return { here: true, to, text: W.spot.text };
   if (W.rating === 'home' || W.rating === 'area') return { here: true, text: $('t').textContent };
