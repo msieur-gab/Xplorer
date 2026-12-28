@@ -57,14 +57,15 @@ async function load() {
 }
 
 // ---- drawing: black on white, and the greys between them
-// The whole city is drawn pale, a little stronger zoomed out, where lines are thinner. The streets you walked by are in ink, fading out between 25 and 90 m from your path.
-// Up close the map also fades towards its edges (the halo); that goes away as you zoom out.
-// Being led, the streets along the way are in ink too, and there is no halo to hide it. Holding the map shows every street in ink.
-const LOOK = { near: 25, far: 90, pale: [0.17, 0.25], way: [35, 80], edge: [0.45, 1], halo: [240, 500], weight: [3.2, 1.7, 0.8] };
+// Your walk carries a light. The streets it touched are in ink; around them the city shows in grey, weaker and weaker,
+// until the unexplored is invisible (at 320 m; further when zoomed far out, or the light would be a thread). The same light on every map: walking, zoomed out, or looking back at a finished walk.
+// Being led, the way ahead is lit too. Up close, the map also fades towards its edges. Holding the map shows every street.
+const LOOK = { ink: [25, 100], light: [60, 320, 900], grey: 0.42, edge: [0.45, 1], halo: [240, 500], weight: [3.2, 1.7, 0.8] };
+const lit = (d, far) => Math.max(ease(d, ...LOOK.ink), LOOK.grey * ease(d, LOOK.light[0], far));   // d: metres from the walk, or from the way ahead
 // How far every step of street is from the way you are led, or from the place itself when there is no way. Worked out once.
 function beside(R, goal) {
   if (W.beside?.R === R && W.beside.goal === goal) return W.beside.m;
-  const m = new Float32Array(segs.length).fill(Infinity), pts = [goal], far = LOOK.way[1]; if (R) for (let d = 0; d < R.length; d += 16) pts.push(Route.point(R, d));
+  const m = new Float32Array(segs.length).fill(Infinity), pts = [goal], far = LOOK.light[2]; if (R) for (let d = 0; d < R.length; d += 16) pts.push(Route.point(R, d));
   segs.forEach(([a], i) => { for (const p of pts) if (Math.abs(p[0] - a[0]) < far && Math.abs(p[1] - a[1]) < far) m[i] = Math.min(m[i], dist(p, a)); });
   W.beside = { R, goal, m }; return m;
 }
@@ -84,25 +85,26 @@ function paint(cv, all, fit, W, known, pick) {
   c.fillStyle = PAPER; c.fillRect(0, 0, r.width, r.height);
   c.strokeStyle = c.fillStyle = INK; c.lineCap = c.lineJoin = 'round';
   const tr = W.trail; if (!tr.length) return;
-  let cx, cy, s, q = 0;
+  let cx, cy, s, q = 0, far = LOOK.light[1];
   if (fit) {
     const X = tr.map(p => p[0]), Y = tr.map(p => p[1]), a = Math.min(...X), b = Math.max(...X), d = Math.min(...Y), e = Math.max(...Y);
-    cx = (a + b) / 2; cy = (d + e) / 2; s = Math.min((r.width - 60) / Math.max(b - a, 80), (r.height - 60) / Math.max(e - d, 80));
+    cx = (a + b) / 2; cy = (d + e) / 2; far = Math.max(130, Math.min(far, Math.max(b - a, e - d) * 0.4));       // a short walk has a smaller light, and the frame leaves room for it to fade
+    s = Math.min(r.width / (b - a + far * 1.9), r.height / (e - d + far * 1.9));
     if (pick) { [cx, cy] = pick.xy; s = Math.max(s, Math.min(r.width, r.height) / 320); }              // one place: come close enough to recognise the corner
-  } else { [cx, cy] = tr.at(-1); cx += view.x; cy += view.y; s = Math.min(r.width, r.height) / view.span; q = W.rot * Math.PI / 180; }
+  } else { [cx, cy] = tr.at(-1); cx += view.x; cy += view.y; s = Math.min(r.width, r.height) / view.span; q = W.rot * Math.PI / 180; far = Math.max(far, Math.min(60 / s, LOOK.light[2])); }
   const cos = Math.cos(q), sin = Math.sin(q);
   const P = p => { const x = (p[0] - cx) * s, y = (p[1] - cy) * s; return [r.width / 2 + x * cos - y * sin, r.height / 2 - x * sin - y * cos]; };
   const led = !fit && W.lead;
   // How much ink each step of street gets, in a few shades. Neighbouring steps of one street in one shade make one line.
-  const way = led && W.goal && beside(W.route, W.goal), halo = fit || all || led ? 0 : ease(view.span, ...LOOK.halo);
-  const reach = Math.hypot(r.width, r.height) / 2 / s + 15, SHADES = 12;            // skip what is off the screen
+  const way = led && W.goal && beside(W.route, W.goal), halo = all || led ? 0 : fit ? +!!pick : ease(view.span, ...LOOK.halo);
+  const reach = Math.hypot(r.width, r.height) / 2 / s + 15, SHADES = 24;            // skip what is off the screen
   const I = rgb(INK), Q = rgb(PAPER), grey = n => `rgb(${I.map((v, j) => Math.round(Q[j] + (v - Q[j]) * n / SHADES)).join(',')})`;
   const lines = new Map(); let last = -2, run = null;
-  const pale = LOOK.pale[+(s < 0.8)], small = s < 0.2;                   // far out, unwalked alleys and paths are only noise
+  const small = s < 0.2;                                                 // far out, unwalked alleys and paths are only noise
   segs.forEach((g, i) => {
     if (Math.abs(g[0][0] - cx) > reach || Math.abs(g[0][1] - cy) > reach) return;
-    let a = all ? 1 : Math.max(ease(known[i] ?? Infinity, LOOK.near, LOOK.far), way ? ease(way[i], ...LOOK.way) : 0, pale);
-    if (small && g.kind === 2 && a === pale) return;
+    let a = all ? 1 : lit(Math.min(known[i] ?? Infinity, way ? way[i] : Infinity), far);
+    if (!a || small && g.kind === 2 && a <= LOOK.grey) return;
     if (halo) { const [x, y] = P(g[0]); a *= 1 - halo * (1 - ease(Math.hypot(x / r.width * 2 - 1, y / r.height * 2 - 1), ...LOOK.edge)); }
     const n = Math.round(a * SHADES); if (!n) return;
     const key = n * 3 + g.kind;
@@ -203,13 +205,13 @@ function gate(k, pt, ms) {
   return p && { id: 'area-' + k, gate: k, name: city.areas[k], text: '', xy: p.xy, r: 120 };
 }
 const inside = (k, pt) => places.some(p => p.area === k && dist(p.xy, pt) < 200);
-function chips(box, list, pick, on) {
-  box.replaceChildren(...list.map(([k, t]) => { const b = document.createElement('button'); b.textContent = t; b.classList.toggle('on', k === on); b.onclick = () => pick(k); return b; }));
+function chips(box, list, pick) {
+  box.replaceChildren(...list.map(([k, t]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => pick(k); return b; }));
 }
+const land = c => new Intl.DisplayNames(['en'], { type: 'region' }).of(c.id.split('/')[0].toUpperCase());   // the folder says the country: es is Spain
+const kmTo = c => Math.hypot((spotLL[0] - c.centre[0]) * 110.6, (spotLL[1] - c.centre[1]) * 111.3 * Math.cos(c.centre[0] * Math.PI / 180));
 function whereTo() {
-  chips($('cities'), cities.map(c => [c.id, c.name]), id => { chosen = true; enter(id).then(whereTo, () => { $('state').textContent = 'That city could not load. Try again while online.'; }); }, city?.id);
-  $('cities').hidden = $('cityh').hidden = cities.length < 2;              // one city: nothing to choose
-  // The chosen neighbourhoods come first: where each is from you, and how much is open there now. The nearest leads.
+  // The selection comes first: countries, their cities, and the chosen neighbourhoods of the city you are looking at, nearest first.
   const spot = spotLL && xy(...spotLL), now = Date.now();
   const rows = Object.entries(city?.areas ?? {}).map(([k, name]) => {
     const g = spot && gate(k, spot, now), m = g ? dist(spot, g.xy) : Infinity, here = !!spot && inside(k, spot), n = `${things(open4(k, now).length)}${now4()}.`;
@@ -217,7 +219,15 @@ function whereTo() {
   });
   if (spot) rows.sort((a, b) => a.m - b.m);
   const row = (name, about, k) => { const b = item(name, about, () => { area = k; whereTo(); }); b.classList.toggle('on', k === area); return b; };
-  $('areas').replaceChildren(...rows.map(r => row(r.name, r.about, r.k)), row('Anywhere', 'Start where you are, and see what comes.', null));
+  const areas = document.createElement('div'); areas.className = 'pick';
+  areas.append(...rows.map(r => row(r.name, r.about, r.k)), row(`Anywhere in ${city?.name}`, 'Start where you are, and see what comes.', null));
+  const town = c => {
+    const m = spotLL && kmTo(c), names = Object.values(c.areas), b = item(c.name, `${m === null ? '' : m < 15 ? 'You are here. ' : `${Math.round(m)} km away. `}${names.length} ${names.length === 1 ? 'neighbourhood' : 'neighbourhoods'} to explore.`,
+      () => { chosen = true; enter(c.id).then(whereTo, () => { $('state').textContent = `${c.name} could not load. Try again while online.`; }); });
+    b.className = 'town'; b.setAttribute('aria-expanded', c === city); return c === city ? [b, areas] : [b];
+  };
+  const lands = Map.groupBy ? Map.groupBy(cities, land) : cities.reduce((m, c) => m.set(land(c), [...m.get(land(c)) ?? [], c]), new Map());
+  $('lands').replaceChildren(...[...lands].flatMap(([name, list]) => { const h = document.createElement('h2'); h.className = 'land'; h.textContent = name; return [h, ...list.flatMap(town)]; }));
 }
 // Your position is only read here if you already allowed it; nothing pops up.
 function locate() {

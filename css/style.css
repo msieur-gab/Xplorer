@@ -35,6 +35,9 @@ ul{list-style:none;padding:0;margin:0 0 20px}li{border-top:1px solid var(--ink)}
 .list button{display:block;width:100%;text-align:left;padding:10px 0;border:0;border-top:1px solid var(--ink);border-radius:0;font-weight:500}
 .list small{font-size:15px;font-weight:400}
 .pick{border:2px solid var(--ink);border-radius:4px;overflow:hidden;margin-bottom:24px}.pick button{display:block;width:100%;text-align:left;padding:8px 14px;border:0;border-radius:0;font-weight:500;line-height:1.3}.pick button+button{border-top:1px solid var(--ink)}.pick button:focus-visible{outline-offset:-5px}.pick small{display:block;font-size:15px;font-weight:400}
+#top{align-items:center}#top h1{margin:0;font-size:32px}#top+p{margin:8px 0 18px}
+.land{font-size:15px;font-weight:400;margin:0;padding-bottom:4px;border-bottom:1px solid var(--ink)}
+.town{display:block;width:100%;text-align:left;border:0;border-radius:0;padding:10px 0;font-size:30px;line-height:1.15;font-weight:500}.town small{display:block;font-size:15px;font-weight:400;margin-top:2px}.pick+.town{border-top:1px solid var(--ink)}
 #home{padding:0;display:flex;flex-direction:column;overflow:hidden}
 #scroll{flex:1;min-height:0;overflow:auto;padding:calc(20px + env(safe-area-inset-top)) 24px 0}
 #dock{flex:none;display:grid;gap:10px;padding:12px 24px calc(14px + env(safe-area-inset-bottom));border-top:2px solid var(--ink);background:var(--paper)}

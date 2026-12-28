@@ -6,7 +6,7 @@ You take any street you like. The app never plans a route. Within 200 metres, a 
 
 If you gave a time to be back, two long touches say when to drift home. Once.
 
-The map starts as a pale city. Streets turn to ink as you walk them, so the map shows what you discovered. Tap it to see the neighbourhood, pinch and drag to look around, hold it to see every street.
+The map is a light around your walk. Streets turn to ink as you walk them, the city around them fades to nothing, and the map shows what you discovered. Tap it to see the neighbourhood, pinch and drag to look around, hold it to see every street.
 
 This first version covers parts of Valencia: El Carmen, the old town around Plaça de la Reina and Plaça de la Mare de Déu, Russafa and El Cabanyal. Pick a neighbourhood, or start where you are and it leads you to whatever is nearest. The app opens the city closest to you. It is a test on a phone, before the touches move to the wrist and the map to an e-ink screen.
 
@@ -38,7 +38,7 @@ Every GitHub Pages site of one account shares the same browser storage. This app
 
 Streets come from OpenStreetMap, in each city's `streets.json`: every street is its kind (`residential`, `footway`…) followed by its points. The **Refresh streets** action downloads them again, for every city, from the boxes in each `city.json`. It also runs by itself when a `city.json` or `data/cities.json` changes. Locally: `node tools/fetch-osm.mjs`, or `node tools/fetch-osm.mjs de/munich` for one city.
 
-The app draws them itself, in black on white and the greys between. Main streets are heavier than streets, and streets heavier than alleys and paths. The whole city is drawn pale, and the streets you walked by are in ink, fading out between 25 and 90 metres from your path. Up close the map also fades towards its edges, and no longer does when you zoom out. When you are led somewhere, the streets along the way are in ink too. Hold the map to see every street in ink.
+The app draws them itself, in black on white and the greys between. Main streets are heavier than streets, and streets heavier than alleys and paths. Your walk carries a light: the streets it touched are in ink, the city around them shows in grey, weaker and weaker, and beyond about 320 metres the unexplored is invisible. A finished walk looks the same. When you are led somewhere, the way ahead is lit too. Hold the map to see every street in ink.
 
 ### Adding a city
 
