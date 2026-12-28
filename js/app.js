@@ -11,7 +11,7 @@ const wide = () => ({ span: 240, x: 0, y: 0 });                          // the 
 // The card is settled completely before the map is drawn, because its height decides the height of the map.
 const say = (t, d = '', rate = false, offer = '') => {
   $('t').textContent = t; $('d').textContent = d; $('d').hidden = !d; $('rate').hidden = !rate;
-  $('point').hidden = !offer; if (offer) $('point').textContent = offer; $('stay').hidden = true; bar(); draw();
+  $('point').hidden = !offer; if (offer) $('point').textContent = offer; bar(); draw();
 };
 
 // ---- the city: its streets and places ship with the app, one folder each (data/<country>/<city>/)
@@ -167,7 +167,7 @@ function point(e) {
   if (!W?.home || !$('pocket').hidden || Date.now() - drawnAt < 200) return;
   if (!W.sim && Date.now() - W.lastFix > 12e3) W.moving = false;
   drawnAt = Date.now();
-  if (W.lead && !W.moving) guide(W.goal, W.title, W.trail.at(-1), false, W.now); else turnMap() && draw();
+  if (W.lead && !W.moving && !W.paused) guide(W.goal, W.title, W.trail.at(-1), false, W.now); else turnMap() && draw();
 }
 addEventListener('deviceorientationabsolute', point);
 $('try').onclick = () => {
@@ -201,9 +201,6 @@ function gate(k, pt, ms) {
   return p && { id: 'area-' + k, gate: k, name: city.areas[k], text: '', xy: p.xy, r: 120 };
 }
 const inside = (k, pt) => places.some(p => p.area === k && dist(p.xy, pt) < 200);
-function chips(box, list, pick) {
-  box.replaceChildren(...list.map(([k, t]) => button(t, () => pick(k))));
-}
 const land = c => new Intl.DisplayNames(['en'], { type: 'region' }).of(c.id.split('/')[0].toUpperCase());   // the folder says the country: es is Spain
 const kmTo = c => Math.hypot((spotLL[0] - c.centre[0]) * 110.6, (spotLL[1] - c.centre[1]) * 111.3 * Math.cos(c.centre[0] * Math.PI / 180));
 function whereTo() {
@@ -356,23 +353,17 @@ function guide(goal, title, pt, moving, ms) {
   return go;
 }
 
-// ---- staying: nothing touches you, the clock waits, and you can see what else is close
+// ---- pausing: a rest, not a choice. The map stays as it was, with the way you were led on; nothing touches you and the clock waits
 function stay() {
   if (!W?.home || W.paused) return go();
-  W.paused = Date.now(); W.held = W.lead; drop(); W.active = null; $('seek').hidden = true; const pt = W.trail.at(-1);
-  W.near = left(W.now).map(p => ({ ...p, m: dist(pt, p.xy) })).filter(p => p.m < 230).sort((a, b) => a.m - b.m).slice(0, 3);
-  bar(); $('t').textContent = here()?.name ?? 'Paused'; $('d').hidden = false;
-  $('d').textContent = W.near.length ? 'Take your time. Also close by:' : 'Take your time. Nothing else' + (RULES.openOnly ? ' is open' : '') + ' close by.';
-  $('rate').hidden = $('point').hidden = true; $('stay').hidden = false;
-  $('near').replaceChildren(...W.near.map(p => item(p.name, `${far(p.m)}. ${p.text}`, () => go(p))));
-  chips($('others'), Object.entries(city.areas).filter(([k]) => k !== W.area), k => { W.held = null; W.area = k; W.log.push({ t: Date.now(), e: 'area', id: k }); go(); });
-  draw();
+  W.paused = Date.now(); W.active = null; $('seek').hidden = true; const p = here();
+  say(p?.name ?? 'Paused', p?.text || 'Take your time.'); keep(true);
 }
-function go(p) {
+function go() {
   if (!W?.paused) return;
-  const d = Date.now() - W.paused; W.t0 += W.sim ? 0 : d; W.last += W.sim ? 0 : d; W.paused = 0; W.near = null; idle();
-  if (p) take(places.find(q => q.id === p.id), true); else if (W.held) take(W.held.p, W.held.asked);
-  W.held = null; seek(true);
+  const d = Date.now() - W.paused; W.t0 += W.sim ? 0 : d; W.last += W.sim ? 0 : d; W.paused = 0;
+  if (W.lead) check(W.trail.at(-1), W.now); else idle();
+  seek(true);
 }
 $('pause').onclick = stay;
 // Under the map: Pocket and Pause while you walk. Ending is one step further, inside the pause, so it never happens by accident.
@@ -476,7 +467,7 @@ const slim = w => ({ city: w.city ?? city.id, t0: w.t0, home: r1(w.home), trail:
 let kept = 0;
 function keep(now) {
   if (!W?.home || W.sim || !now && Date.now() - kept < 5000) return; kept = Date.now();
-  write(LIVE, { ...slim(W), seen: [...W.seen], hours, log: W.log, at: Date.now(), late: W.late, area: W.area, lead: (W.lead ?? W.held) && { id: (W.lead ?? W.held).p?.id ?? null, asked: (W.lead ?? W.held).asked } });
+  write(LIVE, { ...slim(W), seen: [...W.seen], hours, log: W.log, at: Date.now(), late: W.late, area: W.area, lead: W.lead && { id: W.lead.p?.id ?? null, asked: W.lead.asked } });
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) keep(true); });
 async function resume() {
