@@ -13,7 +13,8 @@ const Core = (() => {
     arrive: 18,        // metres: how close counts as being there
     gap: 12 * 60e3,    // at most five touches an hour
     letGo: 4 * 60e3,   // an ignored invitation is dropped after this
-    maxError: 35       // metres: with worse GPS, stay silent
+    maxError: 35,      // metres: with worse GPS, stay silent
+    openOnly: true     // only places that are open, and worth it at this hour; the app sets it from the settings
   };
 
   // Degrees to turn towards a target, for someone walking from a to b. Negative is left.
@@ -43,7 +44,8 @@ const Core = (() => {
     return { date, day: new Date(date + 'T12:00Z').getUTCDay(), h: +p.hour + p.minute / 60 };
   }
   const slots = (pl, date, day) => pl.special?.[date] ?? pl.hours?.[day] ?? [];
-  function timely(pl, ms) {
+  const timely = (pl, ms) => !RULES.openOnly || isOpen(pl, ms);
+  function isOpen(pl, ms) {
     const now = local(ms), y = local(ms - 864e5);
     const inside = (list, h) => list.some(([a, b]) => h >= a && h < b);
     const open = !pl.hours || inside(slots(pl, now.date, now.day), now.h) || inside(slots(pl, y.date, y.day), now.h + 24);
@@ -68,6 +70,6 @@ const Core = (() => {
     }
     return best;
   }
-  return { city, xy, geo, dist, turn, side, compass, nearest, far, local, timely, choose, snap, RULES };
+  return { city, xy, geo, dist, turn, side, compass, nearest, far, local, timely, isOpen, choose, snap, RULES };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

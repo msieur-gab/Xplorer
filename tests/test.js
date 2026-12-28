@@ -16,6 +16,7 @@ T('moret', '2026-12-27T12:00', true); T('moret', '2026-12-27T23:00', false);
 T('cccc', '2026-12-28T12:00', false); T('cccc', '2026-12-27T12:00', true);
 T('rentaora', '2026-12-27T13:00', true); T('rentaora', '2026-12-28T13:00', false); T('rentaora', '2026-12-31T21:00', false);
 T('botijo', '2027-01-01T13:00', false); T('radiocity', '2026-12-29T01:30', true);
+C.RULES.openOnly = false; T('cccc', '2026-12-28T12:00', true); assert.equal(C.isOpen(by('cccc'), at('2026-12-28T12:00')), false); C.RULES.openOnly = true;   // the settings can show every place
 const b = by('valldigna').xy, seen = new Set();
 const c = C.choose(P.filter(p => p.kind === 'see'), seen, [b[0] - 50, b[1] + 1], [b[0] - 35, b[1] + 1], at('2026-12-27T12:00'));
 assert.equal(c.p.id, 'valldigna'); assert.equal(c.side, 'ahead');

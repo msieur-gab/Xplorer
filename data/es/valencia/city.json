@@ -5,6 +5,7 @@
   "areas": { "carmen": "El Carmen", "centre": "Cathedral and market", "parterre": "Parterre", "russafa": "Ruzafa", "cabanyal": "El Cabanyal" },
   "demo": { "start": [39.4752, -0.3757], "stops": ["valldigna", "cccc", "gats", "julieta"] },
   "osm": {
+    "between": "39.4570,-0.3900,39.4840,-0.3210",
     "ciutat-vella": "39.4680,-0.3900,39.4840,-0.3690",
     "russafa": "39.4570,-0.3810,39.4685,-0.3660",
     "cabanyal": "39.4640,-0.3350,39.4800,-0.3210"

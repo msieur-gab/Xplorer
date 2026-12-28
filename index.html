@@ -12,32 +12,43 @@
 </head>
 <body>
 <section id="home">
-<div id="top"><h1>Xplorer</h1><button id="dark" role="switch" aria-checked="false">Dark <i></i></button></div>
-<p>Pick a neighbourhood, or start where you are, and take any street you like. When something close is worth a look, your phone gives you a touch. Walk towards it and it leads you there. Walk on and it goes quiet.</p>
+<div id="scroll">
+<div id="top"><h1>Xplorer</h1><button class="round gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button></div>
+<p>Take any street you like. A touch tells you when something close is worth a look.</p>
 <h2 id="cityh">City</h2>
 <div class="row areas" id="cities"></div>
 <h2>Where to</h2>
 <div class="pick" id="areas"></div>
-<h2>Back here in</h2>
-<div class="row" id="times"><button data-h="1">1 h</button><button data-h="2" class="on">2 h</button><button data-h="3">3 h</button><button data-h="0">Open</button></div>
-<div class="row"><button class="main" id="go">Start walking</button><button id="cont" hidden>Continue my walk</button></div>
-<p class="small" id="state" aria-live="polite"></p>
-<h2>What you will feel</h2>
-<p id="feel" class="small">One touch: left. Two: right. Three: ahead. One long: you are there. Two long: time to drift back.</p>
-<div class="row"><button data-try="left">Left</button><button data-try="right">Right</button><button data-try="ahead">Ahead</button><button data-try="here">Here</button><button data-try="back">Back</button></div>
 <div id="past" hidden><h2>Your walks</h2><ul id="walks"></ul></div>
-<button class="plain small" id="demo">Watch a simulated walk</button>
-<button class="plain small" id="try">Check the compass</button>
-<p class="small">On the map: tap to see the neighbourhood, pinch to zoom, drag to look around, hold for every street.</p>
+</div>
+<div id="dock">
+<p class="small" id="state" aria-live="polite"></p>
+<div id="times" role="group" aria-label="Back here in"><span class="small">Back in</span><button data-h="1">1 h</button><button data-h="2" class="on">2 h</button><button data-h="3">3 h</button><button data-h="0">Any time</button></div>
+<button id="cont" hidden>Continue my walk</button>
+<button class="main" id="go">Start walking</button>
+</div>
+</section>
+<section id="walk" hidden>
+<div id="sight"><canvas id="map" aria-label="Map of your walk"></canvas><button id="seek" hidden></button><button class="round gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button><button id="fab" class="shoot" aria-label="Take a picture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>
+<div id="card" aria-live="polite"><h2 id="t"></h2><p id="d"></p><button id="point" hidden>Take me there</button><div class="row" id="rate" hidden style="margin:0"><button data-r="good">Good</button><button data-r="noise">Noise</button></div><div id="stay" hidden><div id="near" class="list"></div><p class="small">Or head for another neighbourhood:</p><div class="row areas" id="others"></div></div></div>
+<div id="bar"><button id="pk">Pocket</button><button id="end">End walk</button><button id="pause">Pause</button></div>
+</section>
+<dialog id="hints"><h2 id="hints-t"></h2><p class="small">What is still to find. Choose one and you are led there; its name waits until you arrive.</p><div id="hints-l" class="list"></div><p id="hints-none" class="small" hidden>Nothing more to find here right now.</p><button class="main" id="hints-x">Close</button></dialog>
+<section id="settings" hidden>
+<div class="bar"><button class="round" id="back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1>Settings</h1></div>
+<button class="switch" id="openonly" role="switch" aria-checked="false"><span>Only what is open now<small>Off: every place shows, at any hour.</small></span><i></i></button>
+<button class="switch" id="dark" role="switch" aria-checked="false"><span>Dark</span><i></i></button>
+<h2 class="part">What you will feel</h2>
+<p class="small">One touch: left. Two: right. Three: ahead. One long: you are there. Two long: time to drift back.</p>
+<div class="row"><button data-try="left">Left</button><button data-try="right">Right</button><button data-try="ahead">Ahead</button><button data-try="here">Here</button><button data-try="back">Back</button></div>
+<h2 class="part">On the map</h2>
+<p class="small">Tap to see the neighbourhood, pinch to zoom, drag to look around, hold for every street.</p>
+<h2 class="part">Try it out</h2>
+<div class="list"><button id="try">Check the compass</button><button id="demo">Watch a simulated walk</button></div>
+<h2 class="part">About</h2>
 <p class="small">Your walks and pictures stay on this phone. Streets © OpenStreetMap contributors.</p>
 <div id="ver" class="small"><span id="v"></span><button id="check">Check for updates</button></div>
 </section>
-<section id="walk" hidden>
-<div id="sight"><canvas id="map" aria-label="Map of your walk"></canvas><button id="seek" hidden></button><button id="fab" class="shoot" aria-label="Take a picture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button><button id="mode" aria-label="Dark mode" aria-pressed="false"><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></div>
-<div id="card" aria-live="polite"><h2 id="t"></h2><p id="d"></p><button id="point" hidden>Take me there</button><div class="row" id="rate" hidden style="margin:0"><button id="linger">Stay a while</button><button data-r="good">Good</button><button data-r="noise">Noise</button></div><div id="stay" hidden><div id="near" class="list"></div><p class="small">Or head for another neighbourhood:</p><div class="row areas" id="others"></div></div></div>
-<div id="bar"><button id="pk">Pocket</button><button id="pause">Pause</button><button id="end">End</button></div>
-</section>
-<dialog id="hints"><h2 id="hints-t"></h2><p class="small">What is open and still to find. Choose one and you are led there; its name waits until you arrive.</p><div id="hints-l" class="list"></div><p id="hints-none" class="small" hidden>Nothing more is open here right now.</p><button class="main" id="hints-x">Close</button></dialog>
 <section id="pocket" hidden><p class="small">Hold to wake</p></section>
 <section id="north" hidden><h1>Compass</h1><div id="needle" aria-hidden="true">↑</div><p id="compass" aria-live="off">Waiting for a signal…</p><p class="small">Hold the phone flat and turn around. The arrow should keep pointing north. If it drifts, move the phone in a figure of eight.</p><button class="main" id="ok">Done</button></section>
 <section id="paper" hidden><div id="fresh"></div><div id="about"></div><button class="main" id="dry">Done</button><button class="plain" id="bin">Remove this picture</button></section>

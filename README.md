@@ -6,11 +6,11 @@ You take any street you like. The app never plans a route. Within 200 metres, a 
 
 If you gave a time to be back, two long touches say when to drift home. Once.
 
-The map is black on white and starts empty. Streets appear as you walk them, so the map shows what you discovered instead of giving it away. Tap it to see the neighbourhood, pinch and drag to look around, hold it to see every street.
+The map starts as a pale city. Streets turn to ink as you walk them, so the map shows what you discovered. Tap it to see the neighbourhood, pinch and drag to look around, hold it to see every street.
 
 This first version covers parts of Valencia: El Carmen, the old town around Plaça de la Reina and Plaça de la Mare de Déu, Russafa and El Cabanyal. Pick a neighbourhood, or start where you are and it leads you to whatever is nearest. The app opens the city closest to you. It is a test on a phone, before the touches move to the wrist and the map to an e-ink screen.
 
-**Pause** whenever a place deserves more time: nothing touches you, the clock waits, and up to three other places close by are listed. Pictures come out like those of a thermal-printer camera, one black dot for every pixel of the screen, and mark the place you are at or a find of your own. A find has a name, a sentence and its GPS position, and is private unless you mark it as shareable. Pictures and finds can be removed, right away or later. Nothing is shared yet: the mark only records your choice. Finished walks can be opened again; tap a place to find it on the map.
+**Pause** whenever a place deserves more time: nothing touches you, the clock waits, and up to three other places close by are listed. A walk is ended from there too. The phone's back gesture goes one step back inside the app; during a walk it pauses. Pictures come out like those of a thermal-printer camera, one black dot for every pixel of the screen, and mark the place you are at or a find of your own. A find has a name, a sentence and its GPS position, and is private unless you mark it as shareable. Pictures and finds can be removed, right away or later. Nothing is shared yet: the mark only records your choice. Finished walks can be opened again; tap a place to find it on the map.
 
 ## Run it
 
@@ -28,7 +28,7 @@ Each city has its own folder, `data/<country>/<city>/`, such as `data/es/valenci
 - `streets.json` and `osm-named.json`: downloaded, never written by hand (see The map).
 - `RULES` in `js/core.js`: how close, how often, and how poor the GPS may be before it stays silent.
 
-A switch on the first screen turns everything dark for the evening. Prints stay on white paper.
+The settings hold a switch that turns everything dark for the evening (prints stay on white paper), and one that hides the places that are not open now. That one is off for now, so every place shows at any hour while testing. The settings open from the first screen and from the map.
 
 ## Sharing an address with other apps
 
@@ -38,7 +38,7 @@ Every GitHub Pages site of one account shares the same browser storage. This app
 
 Streets come from OpenStreetMap, in each city's `streets.json`: every street is its kind (`residential`, `footway`…) followed by its points. The **Refresh streets** action downloads them again, for every city, from the boxes in each `city.json`. It also runs by itself when a `city.json` or `data/cities.json` changes. Locally: `node tools/fetch-osm.mjs`, or `node tools/fetch-osm.mjs de/munich` for one city.
 
-The app draws them itself, in black on white and the greys between. Main streets are heavier than streets, and streets heavier than alleys and paths. The streets you walked by are in ink, fading out between 40 and 180 metres from your path, over the whole city drawn pale; while you walk, the map also fades towards its edges. Hold the map to see every street in ink.
+The app draws them itself, in black on white and the greys between. Main streets are heavier than streets, and streets heavier than alleys and paths. The whole city is drawn pale, and the streets you walked by are in ink, fading out between 25 and 90 metres from your path. Up close the map also fades towards its edges, and no longer does when you zoom out. When you are led somewhere, the streets along the way are in ink too. Hold the map to see every street in ink.
 
 ### Adding a city
 
