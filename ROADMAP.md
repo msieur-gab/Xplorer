@@ -41,10 +41,11 @@ The walking screen, redrawn in release 37 (version B of the prototype was chosen
 
 What went wrong: being led stopped when the screen went off. A web page is put to sleep by Android then: no position, no touches. No web fix exists. "Pocket" only works around it by keeping the screen on, black.
 
-- [ ] First a proof, nothing else: a bare app that follows the position and vibrates with the screen off, during a 30 minute walk. Measure missed touches and battery.
-  Set aside for now: a small app was written for it, but a test that only vibrates is not worth a walk. Next time it comes with something to use.
-- [ ] If it holds: wrap the same web app in it. The web version stays, for trying things and for other devices.
-- [ ] A quiet notification during a walk: where you are led, and pause.
+- [x] The same web app inside a small Android app (`android/`, built with `sh android/build.sh`). The web version stays, for trying things and for other devices.
+- [x] First check, on a Pixel 4 with the screen off for 45 seconds: a position every second, and every touch of a pretend walk arrived.
+- [x] The words at the top of the map are also on the locked screen.
+- [ ] A real walk of 30 minutes, locked and off the charger: missed touches, and battery.
+- [ ] Pause from the locked screen.
 - [ ] The Pocket button goes away: locking the phone is enough.
 - [ ] Walks and pictures already on the phone move to the app, or stay readable where they are.
 
