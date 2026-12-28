@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.*;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.location.*;
 import android.media.AudioAttributes;
@@ -23,9 +24,10 @@ public class Main extends Activity {
   private boolean walk, once;                                              // what waits for the permission
   private PermissionRequest camera;
   private ValueCallback<Uri[]> file;
+  private final BroadcastReceiver screen = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) { if (Walk.on) js("dark()"); } };
 
   @Override protected void onCreate(Bundle b) {
-    super.onCreate(b); getWindow().requestFeature(Window.FEATURE_NO_TITLE); build(); page.loadUrl(Home.PAGE);
+    super.onCreate(b); getWindow().requestFeature(Window.FEATURE_NO_TITLE); build(); page.loadUrl(Home.PAGE); registerReceiver(screen, new IntentFilter(Intent.ACTION_SCREEN_OFF));
     Walk.ear = new Walk.Ear() {
       public void fix(Location l) { tell(l); }
       public void off() { js("fail(2)"); }
@@ -51,6 +53,7 @@ public class Main extends Activity {
       }
     });
     page.setWebChromeClient(new WebChromeClient() {
+      @Override public Bitmap getDefaultVideoPoster() { return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888); }   // nothing, instead of Android's grey "play" picture, until the camera shows
       @Override public void onPermissionRequest(PermissionRequest r) {
         boolean ours = Uri.parse(Home.PAGE).getHost().equals(r.getOrigin().getHost()), video = false; for (String k : r.getResources()) video |= k.equals(PermissionRequest.RESOURCE_VIDEO_CAPTURE);
         if (!ours || !video) { r.deny(); return; }
@@ -63,17 +66,19 @@ public class Main extends Activity {
     });
     setContentView(page);
   }
-  @Override protected void onDestroy() { boolean walking = Walk.on; Walk.ear = null; end(); if (walking && !isFinishing()) Walk.lost(this); page.destroy(); super.onDestroy(); }
+  private boolean locked() { return getSystemService(android.app.KeyguardManager.class).isKeyguardLocked(); }
+  @Override protected void onStop() { super.onStop(); if (getSystemService(PowerManager.class).isInteractive() && !locked()) js("left()"); }
+  @Override protected void onDestroy() { unregisterReceiver(screen); boolean walking = Walk.on; Walk.ear = null; end(); if (walking && !isFinishing()) Walk.lost(this); page.destroy(); super.onDestroy(); }
   @Override public void onBackPressed() { if (page.canGoBack()) page.goBack(); else moveTaskToBack(true); }
 
   private boolean has(String p) { return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
   private void js(String call) { page.evaluateJavascript("window.xplorerPhone?." + call, null); }
   private void tell(Location l) { if (l == null) js("fail(2)"); else js("fix(" + l.getLatitude() + "," + l.getLongitude() + "," + l.getAccuracy() + "," + l.getTime() + ")"); }
   private void camera(boolean yes) { if (camera == null) return; if (yes) camera.grant(new String[]{ PermissionRequest.RESOURCE_VIDEO_CAPTURE }); else camera.deny(); camera = null; }
-  private void end() { stopService(new Intent(this, Walk.class)); }
+  private void end() { setShowWhenLocked(false); stopService(new Intent(this, Walk.class)); }
 
   private void go() {                                                       // allowed: what was waiting starts
-    if (walk) startForegroundService(new Intent(this, Walk.class));
+    if (walk) { startForegroundService(new Intent(this, Walk.class)); setShowWhenLocked(true); }   // over the locked screen: the page shows only its glance there
     if (once && !walk) {
       LocationManager w = getSystemService(LocationManager.class); String by = Walk.provider(w);
       try {
@@ -103,6 +108,13 @@ public class Main extends Activity {
     @JavascriptInterface public void follow() { runOnUiThread(() -> { walk = true; ask(); }); }
     @JavascriptInterface public void rest() { runOnUiThread(() -> { walk = false; end(); }); }
     @JavascriptInterface public void where() { runOnUiThread(() -> { if (!Walk.on) { once = true; ask(); } }); }   // during a walk the next position answers
+    @JavascriptInterface public void stay(boolean yes) { runOnUiThread(() -> { if (yes) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }); }
+    @JavascriptInterface public void unlock() {
+      runOnUiThread(() -> {
+        if (!locked()) js("opened()");
+        else getSystemService(android.app.KeyguardManager.class).requestDismissKeyguard(Main.this, new android.app.KeyguardManager.KeyguardDismissCallback() { @Override public void onDismissSucceeded() { js("opened()"); } });
+      });
+    }
     @JavascriptInterface public void words(String t, String d) { Walk.words(Main.this, t, d); }
     @JavascriptInterface public void touch(String pattern) {                // "180,160,180": on, off, on
       String[] p = pattern.split(","); long[] t = new long[p.length + 1]; for (int i = 0; i < p.length; i++) t[i + 1] = Math.max(0, Math.min(5000, Long.parseLong(p[i].trim())));

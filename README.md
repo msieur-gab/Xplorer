@@ -16,7 +16,7 @@ While walking, the map is the whole screen. The top is only for reading, and sta
 
 ## Run it
 
-Any static host over HTTPS works, such as GitHub Pages. Location and vibration need a phone; vibration works in Chrome on Android, not on iPhone. Keep the page open while walking: the lock blacks out the screen and ignores accidental taps.
+Any static host over HTTPS works, such as GitHub Pages. Location and vibration need a phone; vibration works in Chrome on Android, not on iPhone. In a browser, keep the page open while walking: the lock button shows a plain screen with the next turn, where a button must be held to answer. In the Android app (`sh android/build.sh`), just lock the phone.
 
     python3 -m http.server   # then open http://localhost:8000
     node tests/test.js

@@ -47,8 +47,9 @@ public class Walk extends Service implements LocationListener {
     c.getSystemService(NotificationManager.class).notify(1, note(c));
   }
   private static Notification note(Context c) {
-    c.getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("walk", "During a walk", NotificationManager.IMPORTANCE_LOW));
-    return new Notification.Builder(c, "walk").setSmallIcon(R.drawable.note).setContentTitle(title).setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
+    NotificationManager n = c.getSystemService(NotificationManager.class); n.deleteNotificationChannel("walk");
+    NotificationChannel k = new NotificationChannel("walking", "During a walk", NotificationManager.IMPORTANCE_DEFAULT); k.setSound(null, null); k.enableVibration(false); n.createNotificationChannel(k);   // makes no noise, but is not put away under "Silent"
+    return new Notification.Builder(c, "walking").setSmallIcon(R.drawable.note).setContentTitle(title).setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
       .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).setVisibility(Notification.VISIBILITY_PUBLIC).setContentIntent(open(c)).build();
   }
   /** Said when the page was closed by Android in the middle of a walk: never silent. */

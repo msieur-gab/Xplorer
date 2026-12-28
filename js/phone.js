@@ -2,11 +2,17 @@
 // The rest of Xplorer does not know: it asks the browser as always, and this answers in its place. In a browser, nothing here runs.
 (() => {
   const P = window.XplorerPhone; if (!P) return;
+  document.documentElement.setAttribute('data-phone', '');
   const put = (k, v) => Object.defineProperty(navigator, k, { value: v, configurable: true });
-  const watches = new Map(), once = new Set(); let n = 0;
+  const watches = new Map(), once = new Set(); let n = 0, free = null;
   window.xplorerPhone = {                                                  // called by the app
     fix(latitude, longitude, accuracy, timestamp) { const p = { coords: { latitude, longitude, accuracy }, timestamp }, now = [...once]; once.clear(); for (const w of [...now, ...watches.values()]) w.ok(p); },
-    fail(code) { const now = [...once]; once.clear(); for (const w of [...now, ...watches.values()]) w.no?.({ code }); }
+    fail(code) { const now = [...once]; once.clear(); for (const w of [...now, ...watches.values()]) w.no?.({ code }); },
+    dark() { dispatchEvent(new Event('xplorer-dark-screen')); },           // the phone was locked
+    left() { dispatchEvent(new Event('xplorer-left')); },                  // another app was opened
+    opened() { const f = free; free = null; f?.(); },
+    unlock(then) { if (!P.unlock) return then(); free = then; P.unlock(); },
+    stay(yes) { P.stay?.(yes); }                                           // the screen stays on, or sleeps as the phone wishes
   };
   put('geolocation', {
     watchPosition(ok, no) { watches.set(++n, { ok, no }); P.follow(); return n; },

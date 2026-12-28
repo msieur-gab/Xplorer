@@ -45,8 +45,8 @@ What went wrong: being led stopped when the screen went off. A web page is put t
 - [x] First check, on a Pixel 4 with the screen off for 45 seconds: a position every second, and every touch of a pretend walk arrived.
 - [x] The words at the top of the map are also on the locked screen.
 - [ ] A real walk of 30 minutes, locked and off the charger: missed touches, and battery.
-- [ ] Pause from the locked screen.
-- [ ] The Pocket button goes away: locking the phone is enough.
+- [x] The screen you glance at (`js/glance.js`): one arrow, how far, Pause and Picture. It lies over the locked phone during a walk, replaces the black Pocket screen, and is drawn to fit an e-ink device too.
+- [ ] A device on a bike, e-ink, with this screen always on; the phone may only give it the position. Which device is open.
 - [ ] Walks and pictures already on the phone move to the app, or stay readable where they are.
 
 **Good when:** the phone stays locked in the pocket for a whole walk and every touch arrives.

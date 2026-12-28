@@ -191,7 +191,7 @@ function point(e) {
     drawnAt = Date.now(); const q = compassDeg * Math.PI / 180;
     $('needle').style.transform = `rotate(${-compassDeg}deg)`; $('compass').textContent = `You are facing ${compass([0, 0], [Math.sin(q), Math.cos(q)])}, ${Math.round(compassDeg)}°.`;
   }
-  if (!W?.home || !$('pocket').hidden || Date.now() - drawnAt < 200) return;
+  if (!W?.home || Date.now() - drawnAt < 200) return;
   if (!W.sim && Date.now() - W.lastFix > 12e3) W.moving = false;
   drawnAt = Date.now();
   if (W.lead && !W.moving && !W.paused) guide(W.goal, W.title, W.trail.at(-1), false, W.now); else turnMap() && draw();
@@ -214,7 +214,7 @@ function frame() {
   if (view.mine) return; const m = W.lead && W.goal ? dist(W.trail.at(-1), W.goal) * 2.5 : 0;
   view.span = W.lead && W.goal ? [130, 180, 240].find(n => n >= m) ?? 340 : 240;
 }
-const draw = () => { if (!W) return; turnMap(); frame(); W.P = paint($('map'), whole, null, W, known); marks(); };
+const draw = () => { if (!W) return; if (Glance.up) { turnMap(); return Glance.show(moment()); } turnMap(); frame(); W.P = paint($('map'), whole, null, W, known); marks(); };
 
 // Where that is, in words: the street if one is close, and the neighbourhood, or else the city.
 function words(pt) {
@@ -292,7 +292,7 @@ function begin(isSim) {
 // Finding ways needs the streets joined up. That takes a moment, so it is done in a quiet one, before the first tap.
 const ready = () => (window.requestIdleCallback ?? (f => setTimeout(f, 800)))(() => { if (W) net ??= Route.graph(segs); }, { timeout: 4000 });
 let changing = null;
-const lost = why => { if (W?.home && W.lead && !W.paused) { W.aside = null; $('t').textContent = W.title; $('d').textContent = why; } };
+const lost = why => { if (W?.home && W.lead && !W.paused) { W.aside = null; $('t').textContent = W.title; $('d').textContent = why; if (Glance.up) draw(); } };
 function fix(lat, lon, err, ms) {
   if (!W || changing || !city) return;                                  // no city yet: the next position will do
   const c = !W.home && !W.sim && closest(lat, lon);                     // the first position of a walk decides its city
@@ -388,6 +388,7 @@ function follow(pt, moving, ms) {
 
 // Steps to a point: the next turn on screen, and a touch just before it. Returns the metres left.
 let net = null;
+const sign = (a, m, text) => { W.sign = { a: a === null ? null : Math.round(a / 15) * 15 || 0, far: typeof m === 'number' ? far(m) : m, text }; };   // the same thing, for the screen you glance at
 const lead = (t, d) => { W.offer = 'stop'; say(W.aside && Date.now() < W.aside.until ? W.aside.t : t, d, false, W.lead.p ? 'Leave it' : 'Not yet'); };
 function guide(goal, title, pt, moving, ms) {
   if (W.goal !== goal) { W.goal = goal; W.route = null; W.tried = -Infinity; }
@@ -404,18 +405,20 @@ function guide(goal, title, pt, moving, ms) {
   const over = R && R.length - at.s < 6, way = over ? Route.deg(pt, goal) : R ? Route.deg(Route.point(R, at.s), Route.point(R, at.s + 16)) : Route.deg(pt, goal);
   const go = R ? R.length - at.s + dist(R.path.at(-1), goal) : dist(pt, goal), left = `${far(go)} to go.${W.hint}`, say = (t, d) => lead(t, d);
   const off = face === null ? null : Route.diff(face, way);
+  const bear = Math.abs(off) < 40 ? 'Straight on' : off < 0 ? 'Bear left' : 'Bear right';
   if (!moving) {                                                        // standing: face the right way first
-    if (off === null) { say(title, `Set off ${compass([0, 0], [Math.sin(way * Math.PI / 180), Math.cos(way * Math.PI / 180)])}. ${left}`); return go; }
+    if (off === null) { sign(null, go, `Set off ${compass([0, 0], [Math.sin(way * Math.PI / 180), Math.cos(way * Math.PI / 180)])}`); say(title, `Set off ${compass([0, 0], [Math.sin(way * Math.PI / 180), Math.cos(way * Math.PI / 180)])}. ${left}`); return go; }
     const ok = Math.abs(off) < (W.lined ? 35 : 22);
     if (ok && !W.lined) navigator.vibrate?.(60);
-    W.lined = ok;
-    say(title, ok ? `You are facing the right way. ${left}` : `${Math.abs(off) > 140 ? 'Turn around' : off < 0 ? 'Turn to your left' : 'Turn to your right'}. ${left}`); return go;
+    W.lined = ok; const how = ok ? 'You are facing the right way' : Math.abs(off) > 140 ? 'Turn around' : off < 0 ? 'Turn to your left' : 'Turn to your right';
+    sign(ok ? 0 : off, go, how); say(title, `${how}. ${left}`); return go;
   }
   W.lined = false;
-  if (Math.abs(off) > 120) { say(title, `It is behind you. ${left}`); return go; }
-  if (!R || over) { say(title, `${Math.abs(off) < 40 ? 'Straight on' : off < 0 ? 'Bear left' : 'Bear right'}. ${left}`); return go; }
+  if (Math.abs(off) > 120) { sign(180, go, 'It is behind you'); say(title, `It is behind you. ${left}`); return go; }
+  if (!R || over) { sign(Math.abs(off) < 40 ? 0 : off, go, bear); say(title, `${bear}. ${left}`); return go; }
   const T = R.turns.find(t => t.s > at.s + 1), m = T ? T.s - at.s : Infinity, s = T && (T.d < 0 ? 'left' : 'right');
   if (m <= 24 && W.told !== T) { W.told = T; touch(s); W.log.push({ t: ms, e: 'turn', side: s }); }
+  if (T && m <= 24) sign(T.d, 'Now', `Turn ${s}`); else sign(0, T ? m : go, T ? `Straight on, then ${s}` : 'Straight on');
   say(title, T && m <= 24 ? `Turn ${s} now. ${left}` : T && m < 150 ? `In ${far(m)}, turn ${s}. ${left}` : `Straight on. ${left}`);
   return go;
 }
@@ -529,7 +532,7 @@ document.querySelectorAll('.shoot').forEach(b => b.onclick = () => {
   W.shot = l && l.gps[2] <= 60 && age < 60e3 && l.t > woke ? { at: l.at, gps: l.gps, soft: age > 5e3 } : {}; keep(true);
   leave(); $('walk').classList.add('shooting');
   Camera.open({
-    sheet: $('lens'), veil: $('veil'), keep: keepPicture, closed() { $('walk').classList.remove('shooting'); settle(); draw(); },
+    sheet: $('lens'), veil: $('veil'), keep: keepPicture, closed() { $('walk').classList.remove('shooting'); settle(); draw(); if (again) { again = false; glance(); } },
     where() { const at = W.shot.at ?? W.trail.at(-1), w = words(at), p = shown(W.shot.at), name = p?.name ?? w.name; return { name, about: [name === w.zone ? '' : w.zone, clock(Date.now())].filter(Boolean).join(', ') }; }
   });
   settle(); draw();
@@ -605,7 +608,7 @@ upright();
 const awake = async () => { upright(); try { lock = await navigator.wakeLock?.request('screen'); } catch {} };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && W && !W.sim) awake(); });
 function stop() {
-  if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; clearInterval(sim); lock?.release?.(); lock = null; $('pocket').hidden = true; leave(); Camera.close();
+  if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; clearInterval(sim); lock?.release?.(); lock = null; again = false; if (Glance.up) wake(); leave(); Camera.close();
 }
 
 // ---- controls
@@ -633,10 +636,25 @@ $('demo').onclick = () => {
   sim = setInterval(() => { if (W?.paused) return; if (i >= pts.length) return clearInterval(sim); ms += 25e3; const p = pts[i++]; fix(...Core.geo(p), 8, ms); }, 260);
 };
 $('rate').onclick = e => { const r = e.target.dataset.r; if (!r) return; W.log.push({ t: Date.now(), e: r, id: W.rating }); W.rated = true; $('rate').hidden = true; };
-$('pk').onclick = () => { $('pocket').hidden = false; };
-let hold; $('pocket').onpointerdown = () => hold = setTimeout(() => $('pocket').hidden = true, 900);
-$('pocket').onpointerup = $('pocket').onpointercancel = () => clearTimeout(hold);
-$('pocket').oncontextmenu = e => e.preventDefault();
+// ---- the screen you glance at (js/glance.js): by its button, or by itself when the phone is locked during a walk (js/phone.js)
+let again = false;                                                         // a picture taken from there goes back there
+function moment() {
+  const pt = W.trail.at(-1), to = W.lead ? W.title : W.spot?.name, pass = W.aside && Date.now() < W.aside.until ? W.aside.t : '';
+  if (W.paused) return { paused: true, to, text: 'Paused. Take your time.' };
+  if (W.lead) return W.weak ? { a: null, to, far: W.sign?.far, text: 'Finding you. Walk on, it comes back.' } : { ...W.sign, to, text: pass && W.sign?.far !== 'Now' ? pass : W.sign?.text };
+  if (W.spot) return { here: true, to, text: W.spot.text };
+  if (W.rating === 'home' || W.rating === 'area') return { here: true, text: $('t').textContent };
+  const near = W.near ?? [], dots = near.map(p => [Math.round(Route.diff(W.rot, Route.deg(pt, p.xy)) / 15) * 15, Math.round(Math.min(1, dist(pt, p.xy) / RULES.sense) * 10) / 10]);
+  return { dots, near: near.indexOf(W.active), far: W.active ? far(dist(pt, W.active.xy)) : '', text: $('read').classList.contains('none') ? '' : $('t').textContent };
+}
+function glance(stay) { if (!W?.home) return; if (Camera.on) return void (again = true); leave(); Glance.open(); window.xplorerPhone?.stay(!!stay); draw(); }
+function wake() { Glance.close(); window.xplorerPhone?.stay(false); draw(); }
+Glance.on($('pocket'), {
+  pause: () => stay(), shot() { wake(); again = true; $('shoot').onclick(); },
+  leave() { const p = window.xplorerPhone; if (p) p.unlock(wake); else wake(); }   // the map is behind the lock of the phone, this screen is not
+});
+$('pk').onclick = () => glance(true);
+addEventListener('xplorer-dark-screen', () => glance()); addEventListener('xplorer-left', () => Glance.up && wake());
 // Dragging and pinching move any view: the live one, or the one of a finished walk.
 function shift(v, cv, dx, dy, ratio, rot = 0) {
   const r = cv.getBoundingClientRect(), s = Math.min(r.width, r.height) / v.span, q = rot * Math.PI / 180, u = dx / s, w = -dy / s;
@@ -749,7 +767,7 @@ function stepBack() {
   else if (!$('past').hidden) show('home');
   else if (W?.browse) { if (W.browse.p && !W.browse.direct) listPlaces(); else leave(); }
   else if (Camera.on) Camera.back();
-  else if (!$('pocket').hidden) return;                                  // in the pocket: nothing happens by accident
+  else if (Glance.up) return;                                             // in the pocket: nothing happens by accident
   else if (open?.pick) look(null);
   else if (open) $('again').onclick();
   else if (W && !W.home) $('end').onclick();

@@ -2,7 +2,7 @@
 // and nothing outside that prefix is ever read or deleted.
 importScripts('js/release.js');
 const SHELL = `xplorer-shell-${self.XPLORER_RELEASE}`;
-const FILES = ['./', 'index.html', 'css/style.css', 'js/release.js', 'js/core.js', 'js/route.js', 'js/print.js', 'js/ui.js', 'js/camera.js', 'js/phone.js', 'js/app.js', 'data/cities.json', 'manifest.webmanifest', 'icons/icon.svg'];
+const FILES = ['./', 'index.html', 'css/style.css', 'js/release.js', 'js/core.js', 'js/route.js', 'js/print.js', 'js/ui.js', 'js/camera.js', 'js/glance.js', 'js/phone.js', 'js/app.js', 'data/cities.json', 'manifest.webmanifest', 'icons/icon.svg'];
 
 // A city's streets and places are saved the first time they are opened, and kept from then on.
 const DATA = new URL('data/', self.registration.scope).href;

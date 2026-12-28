@@ -6,6 +6,9 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<svg hidden><symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol><symbol id="i-on" viewBox="0 0 24 24"><path d="M8 5l10 7-10 7z"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+</svg>
 <main class="stack" style="max-width:480px;margin:auto;padding:var(--s3)">
 <div class="head"><h1>The parts</h1><button id="dark">Dark</button></div>
 <p>Every screen of Xplorer is made of these. They come from css/style.css and js/ui.js, the same files the app uses.</p>
@@ -20,8 +23,10 @@
 <h2 class="part">Cards</h2><p class="small">One place to go on each. The one in the middle is chosen.</p><div class="hand" style="height:260px;margin:0 calc(-1*var(--s3))"><button class="card on"><span class="about"><b>Ruzafa</b><span>29 to discover, about 4 h</span><small>You are here</small></span></button><button class="card"><span class="about"><b>El Carmen</b><span>24 to discover, about 3 h</span><small>950 m to the north</small></span></button></div><div class="dots"><i class="on"></i><i></i></div>
 <h2 class="part">A map with a sheet</h2>
 <div class="split" style="height:420px;border:1px solid;position:relative"><div class="stage"></div><div class="read"><h2>Something on your left</h2><p>The top is for reading.</p></div><div class="lift"><div class="over"><button>Leave it</button><button class="round" aria-label="Pause"><svg class="icon" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button></div><div class="tags"><button class="on">All</button><div class="strip"><button>Sights</button><button>Art</button><button>Cafés</button><button>Food</button><button>Bars</button><button>Shops</button></div></div><div class="sheet" style="height:130px"><div class="grab"></div><div class="body"><p>The bottom is for touching. The sheet rises below the tags and lifts them.</p></div></div></div></div>
+<h3 class="part">The screen you glance at</h3><p class="small">Over the locked phone, or on a bike. Hold a button; on e-ink, tap.</p><div style="position:relative;height:520px;max-width:340px"><div id="glance" class="screen glance" style="position:absolute" hidden></div></div>
 </main>
 <script src="js/ui.js"></script>
+<script src="js/glance.js"></script>
 <script>
 const { el, button, item, choice, twice } = UI, $ = id => document.getElementById(id), none = () => {};
 $('dark').onclick = () => document.documentElement.toggleAttribute('data-dark');
@@ -31,6 +36,8 @@ $('buttons').append(el('div', 'row', '', button('Start walking', none, 'main'), 
 choice($('choice'), [[1, '1 h'], [2, '2 h'], [0, 'Any time']], 2, none);
 $('list').append(item('28 December', '10:12. 1.1 km, 1 place.', none), item('27 December', '18:40. 2.3 km, 4 places.', none));
 const rows = ['Ruzafa', 'El Carmen'].map((n, i) => item(n, `${i + 2}00 m to the north.`, () => rows.forEach((r, j) => r.classList.toggle('on', i === j)))); rows[0].classList.add('on'); $('pick').append(...rows);
+let still = false; const moment = () => still ? { paused: true, to: 'Mercat de Russafa', text: 'Paused. Take your time.' } : { a: -90, far: 'Now', text: 'Turn left', to: 'Mercat de Russafa' };
+Glance.on($('glance'), { pause() { still = !still; Glance.show(moment()); }, shot: none, leave: none }); Glance.open(); Glance.show(moment());
 </script>
 </body>
 </html>
