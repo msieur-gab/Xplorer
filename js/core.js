@@ -65,6 +65,16 @@ const Core = (() => {
     return open && (inside(pl.when, now.h) || inside(pl.when, now.h + 24));
   }
 
+  // When it is worth going again: in how many days, on which day of the week, at what hour. early: its door is open already.
+  function next(pl, ms) {
+    const now = local(ms), y = local(ms - 864e5), on = (l, h) => l.some(([a, b]) => h >= a && h < b), early = !!pl.hours && (on(slots(pl, now.date, now.day), now.h) || on(slots(pl, y.date, y.day), now.h + 24));
+    for (let i = 0; i < 8; i++) {
+      const d = i ? local(ms + i * 864e5) : now, starts = (pl.hours ? slots(pl, d.date, d.day) : [[0, 24]]).flatMap(([a, b]) => pl.when.filter(([c, e]) => Math.max(a, c) < Math.min(b, e)).map(([c]) => Math.max(a, c))).filter(h => i || h > now.h);
+      if (starts.length) return { days: i, day: d.day, h: Math.min(...starts), early };
+    }
+    return null;
+  }
+
   function choose(places, seen, a, b, ms) {
     return places.filter(p => !seen.has(p.id) && timely(p, ms))
       .map(p => ({ p, m: dist(b, p.xy), side: side(a, b, p.xy) }))
@@ -83,6 +93,6 @@ const Core = (() => {
     }
     return best;
   }
-  return { city, xy, geo, dist, turn, side, compass, nearest, zone, area, wander, spell, far, local, timely, isOpen, choose, snap, RULES };
+  return { city, xy, geo, dist, turn, side, compass, nearest, zone, area, wander, spell, far, local, timely, isOpen, next, choose, snap, RULES };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

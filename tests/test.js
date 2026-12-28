@@ -18,6 +18,9 @@ T('cccc', '2026-12-28T12:00', false); T('cccc', '2026-12-27T12:00', true);
 T('rentaora', '2026-12-27T13:00', true); T('rentaora', '2026-12-28T13:00', false); T('rentaora', '2026-12-31T21:00', false);
 T('botijo', '2027-01-01T13:00', false); T('radiocity', '2026-12-29T01:30', true);
 C.RULES.openOnly = false; T('cccc', '2026-12-28T12:00', true); assert.equal(C.isOpen(by('cccc'), at('2026-12-28T12:00')), false); C.RULES.openOnly = true;   // the settings can show every place
+// A closed place says when it opens; one that is open but better later says so too.
+const N = (id, s, want) => { const n = C.next(by(id), at(s)); assert.deepEqual(n && [n.days, n.day, n.h, n.early], want, id + ' next ' + s); };
+N('cccc', '2026-12-28T18:00', [1, 2, 10, false]); N('jimmy', '2026-12-28T18:00', [0, 1, 20, false]); N('pilareta', '2026-12-28T18:00', [0, 1, 19, true]); N('angel', '2026-12-26T23:30', [3, 2, 10.5, false]); N('moret', '2026-12-28T22:00', [1, 2, 8, false]);
 const b = by('valldigna').xy, seen = new Set();
 const c = C.choose(P.filter(p => p.kind === 'see'), seen, [b[0] - 50, b[1] + 1], [b[0] - 35, b[1] + 1], at('2026-12-27T12:00'));
 assert.equal(c.p.id, 'valldigna'); assert.equal(c.side, 'ahead');
@@ -55,6 +58,7 @@ for (const id of require('../data/cities.json')) {
   for (const k of ['name', 'centre', 'timeZone', 'areas', 'osm']) assert.ok(c[k], `${id}: city.json needs ${k}`);
   const L = load(id), g = R.graph(streetsOf(id)), ids = new Set();
   for (const p of L) {
+    assert.ok(['see', 'museum', 'art', 'cafe', 'eat', 'night', 'shop'].includes(p.kind), `${id}: ${p.id} has no tag`);
     assert.ok(!ids.has(p.id), `${id}: ${p.id} twice`); ids.add(p.id);
     assert.ok(L.some(q => q !== p && R.find(g, q.xy, p.xy)), `${id}: ${p.id} cannot be reached`);
   }

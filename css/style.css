@@ -33,6 +33,8 @@ button.main,button.on{background:var(--ink);color:var(--paper)}
 .item{display:block;width:100%;min-height:0;text-align:left;border:0;border-top:1px solid var(--ink);border-radius:0;padding:10px 0;font-weight:500;line-height:1.3}
 .item small{display:block}
 .item .story{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:4px}
+.visiting.browsing #end{display:none}
+.item.later>*,.item.later{color:color-mix(in srgb,var(--ink) 62%,var(--paper))}
 .item.large{font-size:var(--large);line-height:1.15;border-top:0}
 .pick .item{padding:10px 14px}
 .item.on{border-radius:var(--soft);border-top-color:transparent}.item.on+.item{border-top-color:transparent}
