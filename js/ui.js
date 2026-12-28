@@ -29,33 +29,36 @@ const UI = (() => {
   }
   // A sheet moves under the finger: down to close it, up to open it wide (tall). It can be taken by its head (.grab) anywhere,
   // and by its .body once that is scrolled to the top. close() may answer false: the sheet then comes back.
-  // The room it takes over the map never changes while it moves, so the map stays still.
+  // A finger is read once: sideways it belongs to what is inside (a .strip of filters), up or down it moves the sheet. Never both.
+  // Wide open is as tall as its content needs, and no more. The room it takes over the map never changes while it moves, so the map stays still.
   function slide(sheet, { close, tall = false }) {
-    let from = 0, rest = 0, full = 0, start = 0, mine = null, body = null, y = 0, v = 0, at = 0, moved = false;
+    let from = 0, rest = 0, full = 0, start = 0, side = 0, mine = null, body = null, y = 0, v = 0, at = 0, moved = false;
     const soft = () => parseFloat(getComputedStyle(sheet).borderTopLeftRadius) || 0;
     const set = h => { const over = Math.max(rest, Math.min(full, h)); sheet.style.height = `${over}px`; sheet.style.marginTop = `${-soft() - (over - rest)}px`; sheet.style.transform = h < rest ? `translateY(${rest - h}px)` : ''; };
     const reset = () => { rest = 0; for (const k of ['height', 'marginTop', 'transform', 'maxHeight', 'transition']) sheet.style[k] = ''; };
     const ease = (h, then) => { sheet.style.transition = 'height .25s,margin-top .25s,transform .25s'; set(h); setTimeout(() => { sheet.style.transition = ''; then?.(); }, 250); };
-    function begin(target, py) {
-      if (target.closest('input')) return void (mine = false); if (!rest) { rest = sheet.offsetHeight; sheet.style.maxHeight = 'none'; full = tall ? sheet.parentElement.clientHeight - 72 : rest; }
-      from = sheet.offsetHeight; start = y = py; v = 0; at = performance.now(); mine = null; moved = false; body = target.closest('.body');
+    const needs = () => { const b = sheet.querySelector('.body'); return b ? sheet.offsetHeight - b.clientHeight + parseFloat(getComputedStyle(b).paddingBottom) + [...b.children].reduce((m, c) => c.hidden ? m : Math.max(m, c.offsetTop + c.offsetHeight - b.offsetTop), 0) : sheet.scrollHeight; };
+    const half = () => { if (rest && sheet.offsetHeight > rest + 1) ease(rest); };
+    function begin(target, px, py) {
+      if (target.closest('input')) return void (mine = false); if (!rest) { rest = sheet.offsetHeight; sheet.style.maxHeight = 'none'; }
+      from = sheet.offsetHeight; full = tall ? Math.max(from, Math.min(sheet.parentElement.clientHeight - 72, needs())) : rest; start = y = py; side = px; v = 0; at = performance.now(); mine = null; moved = false; body = target.closest('.body');
     }
-    function move(py) {                                                   // true: the sheet takes this finger; false: the list scrolls
+    function move(px, py) {                                                   // true: the sheet takes this finger; false: the list scrolls
       if (mine === false) return false; const d = py - start;
-      if (mine === null) { if (Math.abs(d) < 3) return false; mine = !body || (d > 0 ? body.scrollTop <= 0 : from < full - 1); if (!mine) return false; }
-      const now = performance.now(); v = 0.6 * v + 0.4 * (py - y) / Math.max(1, now - at); y = py; at = now; moved = true; set(from - d); return true;
+      if (mine === null) { const across = Math.abs(px - side); if (Math.max(Math.abs(d), across) < 6) return false; mine = Math.abs(d) > across && (!body || (d > 0 ? body.scrollTop <= 0 : from < full - 1)); if (!mine) return false; start = py; y = py; return true; }
+      const now = performance.now(); v = 0.6 * v + 0.4 * (py - y) / Math.max(1, now - at); y = py; at = now; moved = true; set(from - (py - start)); return true;
     }
     function end() {
       if (!mine) return; mine = false; setTimeout(() => { moved = false; }, 60); const h = from - (y - start), fast = performance.now() - at < 80 ? v : 0;
       if (h < rest * 0.75 || fast > 0.5 && from <= rest + 1) return ease(0, () => { reset(); if (close() === false) return; });
       ease(fast < -0.4 || fast <= 0.4 && h > (rest + full) / 2 ? full : rest);
     }
-    sheet.addEventListener('touchstart', e => { if (e.touches.length === 1) begin(e.target, e.touches[0].clientY); }, { passive: true });
-    sheet.addEventListener('touchmove', e => { if (move(e.touches[0].clientY) && e.cancelable) e.preventDefault(); }, { passive: false });
+    sheet.addEventListener('touchstart', e => { if (e.touches.length === 1) begin(e.target, e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+    sheet.addEventListener('touchmove', e => { if (move(e.touches[0].clientX, e.touches[0].clientY) && e.cancelable) e.preventDefault(); }, { passive: false });
     sheet.addEventListener('touchend', end); sheet.addEventListener('touchcancel', end);
-    sheet.addEventListener('mousedown', e => { begin(e.target, e.clientY); const m = f => move(f.clientY), u = () => { removeEventListener('mousemove', m); removeEventListener('mouseup', u); end(); }; addEventListener('mousemove', m); addEventListener('mouseup', u); });
+    sheet.addEventListener('mousedown', e => { begin(e.target, e.clientX, e.clientY); const m = f => move(f.clientX, f.clientY), u = () => { removeEventListener('mousemove', m); removeEventListener('mouseup', u); end(); }; addEventListener('mousemove', m); addEventListener('mouseup', u); });
     sheet.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
-    return { reset };
+    return { reset, half };
   }
   // Fingers on a map: one drags, two pinch, a tap, and a hold. Every map of the app moves the same way.
   function fingers(cv, { move, tap, hold }) {

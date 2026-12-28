@@ -425,7 +425,7 @@ function listPlaces() {
   const b = W.browse, pt = W.trail.at(-1), ms = W.now ?? Date.now(), kinds = Object.keys(KINDS).filter(k => b.all.some(p => p.kind === k)), list = b.kind ? b.all.filter(p => p.kind === b.kind) : b.all;
   b.p = b.route = null; b.direct = false; b.spots = list.map(p => p.xy);
   const strip = el('div', 'strip'); if (kinds.length > 1) choice(strip, [[null, `All ${b.all.length}`], ...kinds.map(k => [k, `${KINDS[k][1]} ${b.all.filter(p => p.kind === k).length}`])], b.kind, k => { b.kind = k; const x = strip.scrollLeft; listPlaces(); $('places-top').querySelector('.strip').scrollLeft = x; });
-  $('places-top').replaceChildren(el('div', 'head', '', el('h2', '', city.areas[b.k]), round('close', 'Close', leave)), strip);
+  $('places-top').replaceChildren(el('div', 'head', '', el('h2', '', city.areas[b.k])), strip);
   $('places-body').replaceChildren(list.length ? el('div', 'list', '', ...list.map(p => {
     const row = item(p.name, [KINDS[p.kind]?.[0], far(dist(pt, p.xy)), hoursOf(p, ms)].filter(Boolean).join(', '), () => pickPlace(p)); row.append(el('small', 'story', p.text)); return row;
   })) : el('p', '', 'Nothing more to find here right now.'));
@@ -436,7 +436,7 @@ function pickPlace(p) {
   const m = R ? R.length + dist(R.path.at(-1), p.xy) : dist(pt, p.xy) * 1.3, min = Math.max(1, Math.round(m / 70)), h = hoursOf(p, ms);
   $('places-top').replaceChildren(el('div', 'head', '', round('back', 'Back', () => stepBack()), el('h2', '', p.name)));
   $('places-body').replaceChildren(el('p', 'small', [KINDS[p.kind]?.[0], `${far(m)}, ${min} min on foot`, R ? '' : 'The streets between are not in the app: you get a direction, not a path', h && h[0].toUpperCase() + h.slice(1)].filter(Boolean).join('. ') + '.'), el('p', '', p.text), el('div', 'row fill', '', button('Take me there', () => { leave(); view = wide(); take(p, true); }, 'main')));
-  $('places-body').scrollTop = 0; show4(around([pt, p.xy, ...R?.path ?? []], 110));
+  $('places-body').scrollTop = 0; sheetOf.half(); show4(around([pt, p.xy, ...R?.path ?? []], 110));
 }
 $('seek').onclick = () => browse();
 // The place you are at, if any: a picture belongs to it. Otherwise it marks a find of your own.
