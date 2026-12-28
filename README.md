@@ -10,7 +10,7 @@ The map is a light around your walk. Streets turn to ink as you walk them, the c
 
 This first version covers parts of Valencia: El Carmen, the old town around Plaça de la Reina and Plaça de la Mare de Déu, Russafa and El Cabanyal. Pick a neighbourhood, or start where you are and it leads you to whatever is nearest. The app opens the city closest to you. It is a test on a phone, before the touches move to the wrist and the map to an e-ink screen.
 
-**Pause** whenever a place deserves more time: nothing touches you, the clock waits, and the map stays as it is. A walk is ended from there too. The phone's back gesture goes one step back inside the app; during a walk it pauses. Pictures come out like those of a thermal-printer camera, one black dot for every pixel of the screen, and mark the place you are at or a find of your own. A find has a name, a sentence and its GPS position, and is private unless you mark it as shareable. Pictures and finds can be removed, right away or later. Nothing is shared yet: the mark only records your choice. Finished walks can be opened again; tap a place to find it on the map.
+**Pause** whenever a place deserves more time: nothing touches you, the clock waits, and the map stays as it is. A walk is ended from there too. The phone's back gesture goes one step back inside the app; during a walk it pauses. The camera opens in a sheet over the walk: take the picture, then keep it or go back and take it again. Pictures come out like those of a thermal-printer camera, one black dot for every pixel of the screen, and mark the place you are at or a find of your own. A find is called after its street and keeps its GPS position. At home, in the finished walk, you can give it a name of its own and a sentence, move it, mark it as shareable or remove it; until then it is private. Nothing is shared yet: the mark only records your choice. Finished walks can be opened again; tap a place to find it on the map.
 
 ## Run it
 
@@ -36,7 +36,7 @@ Every GitHub Pages site of one account shares the same browser storage. This app
 
 ## The map
 
-Streets come from OpenStreetMap, in each city's `streets.json`: every street is its kind (`residential`, `footway`…) followed by its points. The **Refresh streets** action downloads them again, for every city, from the boxes in each `city.json`. It also runs by itself when a `city.json` or `data/cities.json` changes. Locally: `node tools/fetch-osm.mjs`, or `node tools/fetch-osm.mjs de/munich` for one city.
+Streets come from OpenStreetMap, in each city's `streets.json`: every street is its kind (`residential`, `footway`…) then its name (empty if it has none), then its points. The **Refresh streets** action downloads them again, for every city, from the boxes in each `city.json`. It also runs by itself when a `city.json` or `data/cities.json` changes. Locally: `node tools/fetch-osm.mjs`, or `node tools/fetch-osm.mjs de/munich` for one city.
 
 The app draws them itself, in black on white and the greys between. Main streets are heavier than streets, and streets heavier than alleys and paths. Your walk carries a light: the streets it touched are in ink, the city around them shows in grey, weaker and weaker, and beyond about 320 metres the unexplored is invisible. A finished walk looks the same. There the map stays in place and a sheet over its foot tells the walk: tap a place, on the map or in the sheet, and the map goes to it. When you are led somewhere, the way ahead is lit too. Hold the map to see every street in ink.
 

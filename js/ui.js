@@ -2,6 +2,8 @@
 const UI = (() => {
   function el(tag, cls = '', text = '', ...inside) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; e.append(...inside); return e; }
   function button(text, act, cls = '') { const b = el('button', cls, text); b.onclick = act; return b; }
+  // A round button with a picture on it, from the symbols at the top of index.html.
+  const round = (icon, label, act, cls = '') => { const b = button('', act, `round ${cls}`.trim()); b.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-${icon}"/></svg>`; b.setAttribute('aria-label', label); return b; };
   // A row of a list: its name, something about it, and what a tap does.
   const item = (name, about, act, cls = '') => { const b = button(name, act, `item ${cls}`.trim()); if (about) b.append(el('small', '', about)); return b; };
   // One of a few pills is chosen. list: [[value, label], …]
@@ -48,5 +50,5 @@ const UI = (() => {
       const r = cv.getBoundingClientRect(); tap(e.clientX - r.left, e.clientY - r.top);
     };
   }
-  return { el, button, item, choice, calm, twice, glide, fingers };
+  return { el, button, round, item, choice, calm, twice, glide, fingers };
 })();

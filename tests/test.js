@@ -28,13 +28,13 @@ files.forEach(f => assert.ok(fs.existsSync(__dirname + '/../' + f), f));
 global.Core = C; const R = require('../js/route.js');
 assert.equal(Math.round(R.diff(350, 10)), 20); assert.equal(Math.round(R.diff(10, 350)), -20); assert.equal(Math.round(R.deg([0, 0], [10, 0])), 90);
 const L = R.measure([[0, 0], [0, 50], [50, 50], [50, 100]]); assert.deepEqual(L.turns.map(t => [Math.round(t.s), t.d > 0 ? 'right' : 'left']), [[50, 'right'], [100, 'left']]);
-const streetsOf = id => { const segs = []; for (const w of require(`../data/${id}/streets.json`).map(w => typeof w[0] === 'string' ? w.slice(1) : w)) for (let i = 1; i < w.length; i++) segs.push([C.xy(...w[i - 1]), C.xy(...w[i])]); return segs; };
+const streetsOf = id => { const segs = []; for (const w of require(`../data/${id}/streets.json`).map(w => w.filter(p => typeof p !== 'string'))) for (let i = 1; i < w.length; i++) segs.push([C.xy(...w[i - 1]), C.xy(...w[i])]); return segs; };
 const G = R.graph(streetsOf('es/valencia')), starts = { reina: [39.4745, -.3752], serrans: [39.4790, -.3760], russafa: [39.4615, -.3730], cabanyal: [39.4700, -.3310] };
 for (const [n, s] of Object.entries(starts)) { const a = C.xy(...s), q = C.nearest(P, new Set(), a, at('2026-12-28T11:00')), w = R.find(G, a, q.xy); assert.ok(w, n); const d = C.dist(a, q.xy); assert.ok(w.length < d * 3 + 120, n); console.log(n, '->', q.name, Math.round(d), 'm straight,', Math.round(w.length), 'm walking,', w.turns.length, 'turns'); }
 // Every city: its files, its neighbourhoods, and every place reachable on foot from another.
 for (const id of require('../data/cities.json')) {
   const c = city(id); C.city(c);
-  require(`../data/${id}/streets.json`).forEach((w, i) => assert.ok(typeof w[0] === 'string' && w.length > 2, `${id}: street ${i} has no kind or too few points`));
+  require(`../data/${id}/streets.json`).forEach((w, i) => assert.ok(typeof w[0] === 'string' && typeof w[1] === 'string' && w.length > 3, `${id}: street ${i} has no kind, no name field or too few points`));
   for (const k of ['name', 'centre', 'timeZone', 'areas', 'osm']) assert.ok(c[k], `${id}: city.json needs ${k}`);
   const L = load(id), g = R.graph(streetsOf(id)), ids = new Set();
   for (const p of L) {

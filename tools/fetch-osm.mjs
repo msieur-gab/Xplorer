@@ -21,7 +21,7 @@ for (const id of process.argv.slice(2).length ? process.argv.slice(2) : json('da
   const dir = `data/${id}/`, streets = new Map(), named = new Map();
   for (const [area, box] of Object.entries(json(dir + 'city.json').osm)) {
     for (const w of await ask(`[out:json][timeout:50];way[highway~"^(pedestrian|footway|living_street|residential|service|steps|path|unclassified|tertiary|secondary|primary)$"][footway!~"sidewalk|crossing"](${box});out geom;`))
-      if (w.geometry) streets.set(w.id, [w.tags.highway, ...w.geometry.map(g => [n(g.lat), n(g.lon)])]);   // its kind first, then its points
+      if (w.geometry) streets.set(w.id, [w.tags.highway, w.tags.name ?? '', ...w.geometry.map(g => [n(g.lat), n(g.lon)])]);   // its kind, its name, then its points
     await wait(5);
     for (const e of await ask(`[out:json][timeout:50];(nwr[name][~"^(amenity|tourism|historic)$"~"."](${box});nwr[tourism=artwork](${box}););out tags center;`))
       named.set(e.type + e.id, { area, at: [n(e.lat ?? e.center.lat), n(e.lon ?? e.center.lon)], name: e.tags.name, kind: e.tags.amenity ?? e.tags.tourism ?? e.tags.historic, hours: e.tags.opening_hours, artist: e.tags.artist_name });

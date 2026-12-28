@@ -14,6 +14,7 @@
 <svg hidden>
 <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></symbol>
 <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l5 5L19 7"/></symbol>
 <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></symbol>
 </svg>
 <section id="home" class="screen split">
@@ -30,7 +31,8 @@
 </div>
 </section>
 <section id="walk" class="screen split" hidden>
-<div class="stage" id="sight"><canvas id="map" aria-label="Map of your walk"></canvas><button id="seek" class="tl" hidden></button><button class="round gear tr" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button><button class="round big br shoot" aria-label="Take a picture"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg></button></div>
+<div class="stage" id="sight"><canvas id="map" aria-label="Map of your walk"></canvas><button id="seek" class="tl" hidden></button><button class="round gear tr" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button><button class="round big br shoot" aria-label="Take a picture"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg></button><div id="veil" hidden></div></div>
+<div id="lens" class="sheet lens" hidden></div>
 <div class="sheet stack" aria-live="polite"><div><h2 id="t"></h2><p id="d"></p></div><button id="point" hidden>Take me there</button><div class="row" id="rate" hidden><button data-r="good">Good</button><button data-r="noise">Noise</button></div></div>
 <div class="dock"><div class="row fill"><button id="pk">Pocket</button><button id="end">End walk</button><button id="pause">Pause</button></div></div>
 </section>
@@ -54,8 +56,6 @@
 </section>
 <section id="pocket" class="screen" hidden><p class="small">Hold to wake</p></section>
 <section id="north" class="screen stack" hidden><h1>Compass</h1><div id="needle" aria-hidden="true">↑</div><p id="compass" aria-live="off">Waiting for a signal…</p><p class="small">Hold the phone flat and turn around. The arrow should keep pointing north. If it drifts, move the phone in a figure of eight.</p><div class="row fill"><button class="main" id="ok">Done</button></div></section>
-<section id="paper" class="screen stack" hidden><div id="fresh" class="feed"></div><div id="about"></div><div class="row fill"><button class="main" id="dry">Done</button></div><button class="quiet" id="bin">Remove this picture</button></section>
-<input type="file" id="cam" accept="image/*" capture="environment" hidden>
 <section id="sum" class="screen split" hidden>
 <div class="stage"><canvas id="smap" aria-label="Map of this walk"></canvas><button class="round tl" id="leave" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button></div>
 <div class="sheet half" id="story">
@@ -68,6 +68,7 @@
 <script src="js/route.js"></script>
 <script src="js/print.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/camera.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

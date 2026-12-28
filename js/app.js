@@ -35,12 +35,12 @@ const KIND = { primary: 0, secondary: 0, tertiary: 0, service: 2, footway: 2, pa
 function cut(ways) {
   const out = [];
   ways.forEach((way, n) => {
-    const named = typeof way[0] === 'string', w = named ? way.slice(1) : way, kind = named ? KIND[way[0]] ?? 1 : 1;   // a street's kind comes first
+    const [type, name] = way, w = way.filter(p => typeof p !== 'string'), kind = KIND[type] ?? 1;   // a street is its kind, its name, then its points
     for (let i = 1; i < w.length; i++) {
       const a = xy(...w[i - 1]), b = xy(...w[i]), m = Math.max(1, Math.ceil(dist(a, b) / 12));
       for (let k = 0; k < m; k++) {
         const p = u => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], g = [p(k / m), p((k + 1) / m)];
-        g.kind = kind; g.way = n; out.push(g);
+        g.kind = kind; g.way = n; g.name = typeof name === 'string' ? name : ''; out.push(g);
       }
     }
   });
@@ -187,6 +187,12 @@ function frame() {
   view.span = W.lead && W.goal ? [130, 180, 240, 340, 480, 700, 1000, 1500, 2200, 3000, 4200].find(n => n >= m) ?? 6000 : 240;
 }
 const draw = () => { if (!W) return; turnMap(); frame(); paint($('map'), whole, null, W, known); marks(); };
+
+// Where that is, in words: the street if one is close, and the neighbourhood, or else the city.
+function words(pt) {
+  let street = '', m = 25; for (const g of segs) if (g.name) { const d = dist([(g[0][0] + g[1][0]) / 2, (g[0][1] + g[1][1]) / 2], pt); if (d < m) { m = d; street = g.name; } }
+  const k = Object.keys(city.areas).find(k => inside(k, pt)), zone = k ? city.areas[k] : city.name; return { zone, name: street || zone };
+}
 
 // ---- where to: a neighbourhood gives you a direction, not a route. Everything on the way still counts.
 // A city you pick stays until the page is opened again; a real walk always goes by where you are.
@@ -409,27 +415,31 @@ function spot(at, gps) {
   const s = W.shot; if (!s || gps[2] > 60 || s.done && (s.at ? now - s.done > 6e3 : now - s.done > 60e3)) return;
   if (s.at && !s.soft && gps[2] >= s.gps[2]) return;
   s.soft = false;
-  s.at = at; s.gps = gps; if (s.p) { s.p.xy = at; s.p.gps = gps; delete s.p.unsure; s.tell?.(); keep(true); draw(); }
+  s.at = at; s.gps = gps; if (s.p) { s.p.xy = at; s.p.gps = gps; delete s.p.unsure; christen(s.p); keep(true); draw(); }
+  Camera.tell();
 }
 document.querySelectorAll('.shoot').forEach(b => b.onclick = () => {
   if (!W?.home) return; const l = W.raw, age = l ? Date.now() - l.t : Infinity;
   // Screen on and no news from the GPS means standing still. After the screen slept, an old position means nothing.
-  W.shot = l && l.gps[2] <= 60 && age < 60e3 && l.t > woke ? { at: l.at, gps: l.gps, soft: age > 5e3 } : {}; keep(true); $('cam').click();
+  W.shot = l && l.gps[2] <= 60 && age < 60e3 && l.t > woke ? { at: l.at, gps: l.gps, soft: age > 5e3 } : {}; keep(true);
+  $('walk').classList.add('shooting');
+  Camera.open({
+    sheet: $('lens'), veil: $('veil'), keep: keepPicture, closed() { $('walk').classList.remove('shooting'); draw(); },
+    where() { const at = W.shot.at ?? W.trail.at(-1), w = words(at), p = shown(W.shot.at), name = p?.name ?? w.name; return { name, about: [name === w.zone ? '' : w.zone, clock(Date.now())].filter(Boolean).join(', ') }; }
+  });
+  draw();
   if (!W.sim) navigator.geolocation?.getCurrentPosition(p => { const c = p.coords; spot(xy(c.latitude, c.longitude), [+c.latitude.toFixed(6), +c.longitude.toFixed(6), Math.round(c.accuracy)]); }, () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
 });
 // The place it shows: only one you are really standing at. A second picture of your own find within a few steps joins the first.
 const shown = at => at && W.found.map(p => [dist(p.xy, at), p]).filter(([m, p]) => m <= (p.own ? 10 : Math.max(25, p.r ?? 0))).sort((a, b) => a[0] - b[0])[0]?.[1] || null;
-$('cam').onchange = async () => {
-  const f = $('cam').files[0]; $('cam').value = ''; if (!f || !W) return;
-  try {
-    const key = await Print.make(f); const s = W.shot ??= {};
-    for (let i = 0; i < 20 && !s.at; i++) await new Promise(r => setTimeout(r, 200));               // just woken up: give the GPS a moment
-    if (!W) return Print.drop(key); s.done = Date.now(); let p = shown(s.at); const made = !p;
-    if (!p) { p = { id: 'own-' + Date.now(), own: true, name: 'A find of your own', text: '', xy: s.at ?? W.trail.at(-1), gps: s.gps ?? W.gps, unsure: !s.at || undefined, share: false, t: Date.now() }; W.found.push(p); s.p = p; }
-    (p.prints ??= []).push(key); fresh = { p, key, made }; calm($('bin')); keep(true); draw();
-    const i = await Print.image(key); $('fresh').replaceChildren(i, await behind(i, key)); $('about').replaceChildren(...p.own ? [form(p, () => keep(true), s)] : []); $('paper').hidden = false; $('paper').scrollTop = 0;
-  } catch { $('d').hidden = false; $('d').textContent = 'That picture could not be printed. Try another one.'; }
-};
+// A find of your own is called after its street until you give it a name.
+const OWN = 'A find of your own';
+function christen(p) { const { name } = words(p.xy); if (p.name === (p.place ?? OWN)) p.name = name; p.place = name; }
+function keepPicture(key) {
+  const s = W.shot; s.done = Date.now(); let p = shown(s.at);
+  if (!p) { p = { id: 'own-' + Date.now(), own: true, name: OWN, text: '', xy: s.at ?? W.trail.at(-1), gps: s.gps ?? W.gps, unsure: !s.at || undefined, share: false, t: Date.now() }; christen(p); W.found.push(p); s.p = p; }
+  (p.prints ??= []).push(key); keep(true);
+}
 // Tap a print to see the photo behind it, tap again for the print. The photo can also go to the phone's own pictures.
 async function behind(i, key) {
   const src = await Print.photo(key), row = el('div', 'row'); if (!src) return row;
@@ -437,33 +447,24 @@ async function behind(i, key) {
   const s = button('See the photo', () => { const on = i.src === print; i.src = on ? src : print; i.style.width = on ? '100%' : w; i.style.imageRendering = on ? 'auto' : ''; s.textContent = on ? 'See the print' : 'See the photo'; }, 'quiet');
   i.onclick = s.onclick; row.append(s, a); return row;
 }
-let fresh = null;
 function unprint(p, key) { Print.drop(key); p.prints = p.prints.filter(k => k !== key); }
-twice($('bin'), 'Remove this picture', () => {
-  $('paper').hidden = true; if (!fresh || !W) return;
-  unprint(fresh.p, fresh.key); if (fresh.made) W.found = W.found.filter(p => p !== fresh.p);      // the find came with the picture, and goes with it
-  fresh = null; keep(true); draw();
-});
 
 // A find of your own has a name, a sentence and an exact position. It is private until you say otherwise.
-function form(p, done, shot) {
+function form(p, done) {
   const field = (label, key, max) => {
-    const i = el('input'); i.maxLength = max; i.value = key === 'name' && p.name === 'A find of your own' ? '' : p[key];
-    i.placeholder = key === 'name' ? 'A find of your own' : 'One sentence for whoever comes next'; i.oninput = () => { p[key] = i.value.trim() || (key === 'name' ? 'A find of your own' : ''); done(p); }; return el('label', '', label, i);
+    const i = el('input'), none = key === 'name' ? p.place ?? OWN : ''; i.maxLength = max; i.value = p[key] === none ? '' : p[key];
+    i.placeholder = none || 'One sentence for whoever comes next'; i.oninput = () => { p[key] = i.value.trim() || none; done(p); }; return el('label', '', label, i);
   };
-  const g = el('p', 'small'), tell = () => {
-    const [la, lo, err] = p.gps ?? [...Core.geo(p.xy).map(v => +v.toFixed(5)), 20];
-    g.textContent = p.unsure ? 'Position not certain yet. Stay a moment, or move it on the map later.' : `${la}, ${lo}, ${err ? `within ${err} m` : 'placed by you'}`;
-  }; tell(); if (shot) shot.tell = tell;
+  const [la, lo, err] = p.gps ?? [...Core.geo(p.xy).map(v => +v.toFixed(5)), 20];
+  const g = el('p', 'small', p.unsure ? 'Position not certain. Move it on the map if it is wrong.' : `${la}, ${lo}, ${err ? `within ${err} m` : 'placed by you'}`);
   return el('div', 'form stack', '', field('Name', 'name', 60), field('What is here', 'text', 160), choice(el('div', 'row'), [[false, 'Private'], [true, 'Can be shared']], !!p.share, v => { p.share = v; done(p); }), g);
 }
-$('dry').onclick = () => { $('paper').hidden = true; };
 
 // ---- memory: the walk in progress survives a closed app; finished walks stay on this phone
 const LIVE = 'xplorer-live', PAST = 'xplorer-walks', r1 = p => [Math.round(p[0]), Math.round(p[1])];
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const write = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-const slim = w => ({ city: w.city ?? city.id, t0: w.t0, home: r1(w.home), trail: w.trail.map(r1), found: w.found.map(({ id, name, text, xy, t, prints, own, gps, share, unsure }) => ({ id, name, text, xy: r1(xy), t, prints, own, gps, share, unsure })) });
+const slim = w => ({ city: w.city ?? city.id, t0: w.t0, home: r1(w.home), trail: w.trail.map(r1), found: w.found.map(({ id, name, place, text, xy, t, prints, own, gps, share, unsure }) => ({ id, name, place, text, xy: r1(xy), t, prints, own, gps, share, unsure })) });
 let kept = 0;
 function keep(now) {
   if (!W?.home || W.sim || !now && Date.now() - kept < 5000) return; kept = Date.now();
@@ -484,7 +485,7 @@ $('point').onclick = () => {
 const awake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch {} };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && W && !W.sim) awake(); });
 function stop() {
-  if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; clearInterval(sim); lock?.release?.(); lock = null; $('pocket').hidden = true; $('paper').hidden = true;
+  if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; clearInterval(sim); lock?.release?.(); lock = null; $('pocket').hidden = true; Camera.close();
 }
 
 // ---- controls
@@ -567,7 +568,7 @@ async function tell(p) {
     const box = el('div', '', '', i), acts = await behind(i, k);
     acts.append(twice(button('', null, 'quiet'), 'Remove this picture', () => { unprint(p, k); store(w); box.remove(); }));
     if (!mine(p)) acts.append(button('Taken somewhere else', () => {
-      const n = { id: 'own-' + Date.now(), own: true, name: 'A find of your own', text: '', xy: [...p.xy], unsure: true, share: false, t: +k.split('/')[1] || p.t, prints: [k] };
+      const n = { id: 'own-' + Date.now(), own: true, name: OWN, text: '', xy: [...p.xy], unsure: true, share: false, t: +k.split('/')[1] || p.t, prints: [k] };
       p.prints = p.prints.filter(x => x !== k); w.found.splice(w.found.indexOf(p) + 1, 0, n); store(w); album(w, o.past); look(n); moving(n);
     }, 'quiet'));
     box.append(acts); body.append(box);
@@ -581,7 +582,7 @@ fingers($('smap'), {
   // A place opens. Anywhere else the map comes closer, and a second tap shows the whole walk again.
   tap(...at) {
     if (!open?.P) return; const v = open.move, to = open.P.back(...at);
-    if (v) { v.xy = to; v.gps = [...Core.geo(to).map(n => +n.toFixed(6)), 0]; delete v.unsure; store(open.w); return look(v); }
+    if (v) { v.xy = to; v.gps = [...Core.geo(to).map(n => +n.toFixed(6)), 0]; delete v.unsure; christen(v); $('list').children[open.w.found.indexOf(v)].firstChild.textContent = v.name; store(open.w); return look(v); }
     const n = open.w.found.map(p => [dist(open.P(p.xy), at), p]).sort((a, b) => a[0] - b[0])[0];
     if (n && n[0] < 32) look(n[1]); else if (open.close) look(null); else closer(to);
   },
@@ -618,7 +619,7 @@ function stepBack() {
   if (!$('north').hidden) $('north').hidden = true;
   else if (!$('settings').hidden) shut();
   else if ($('hints').open) $('hints').close();
-  else if (!$('paper').hidden) $('dry').onclick();
+  else if (Camera.on) Camera.back();
   else if (!$('pocket').hidden) return;                                  // in the pocket: nothing happens by accident
   else if (open?.pick) look(null);
   else if (open) $('again').onclick();
