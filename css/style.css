@@ -74,16 +74,17 @@ button.main,button.on{background:var(--ink);color:var(--paper)}
 
 /* 7b. The walk: the map is the whole screen. The top is for reading (.read: no line, no box, nothing to tap), the bottom for touching (.lift):
    the buttons, then the tags, both straight on the map, then a sheet that rises below them and lifts them. */
-.read{position:absolute;inset:0 0 auto;padding:calc(20px + var(--top)) var(--s3) 44px;background:linear-gradient(var(--paper) 62%,transparent);pointer-events:none}.read p{margin-top:4px}.read p:empty{display:none}
+.read{position:absolute;inset:0 0 auto;padding:calc(20px + var(--top)) calc(var(--s3) + 52px) 44px var(--s3);background:linear-gradient(var(--paper) 62%,transparent);pointer-events:none}.read p{margin-top:4px}.read p:empty{display:none}
 .read.none{opacity:0;visibility:hidden}
-.lift{position:absolute;inset:auto 0 0;pointer-events:none;user-select:none;-webkit-user-select:none}.lift>.sheet,.over>:not(i),.tags>*{pointer-events:auto}
-.over{display:flex;align-items:center;gap:var(--s1);padding:0 var(--s2) 14px}.over i{flex:1}.over .row{flex-wrap:nowrap}.over button:not(.round){padding:0 12px}
+.lift{position:absolute;inset:auto 0 0;pointer-events:none;user-select:none;-webkit-user-select:none}.lift>.sheet,.over>*,.tags>*{pointer-events:auto}
+.side{position:absolute;right:var(--s2);top:calc(var(--s2) + var(--top));display:grid;gap:var(--s1)}   /* what is rarely needed: settings, pocket */
+.over{display:flex;align-items:center;justify-content:flex-end;gap:var(--s1);padding:0 var(--s2) 14px}.over .row{flex-wrap:nowrap}.over button:not(.round){padding:0 12px}
 .lift:has(>.sheet[hidden]){padding-bottom:var(--foot)}
 .tags{display:flex;align-items:center;padding:0 0 14px var(--s2);touch-action:pan-x}.tags button{flex:none;min-height:40px;padding:0 14px;font-size:var(--small)}
 .strip{flex:1;min-width:0;display:flex;gap:var(--s1);overflow-x:auto;scrollbar-width:none;padding:0 var(--s2) 0 var(--s1);touch-action:pan-x;-webkit-mask:linear-gradient(to right,transparent,#000 var(--s1));mask:linear-gradient(to right,transparent,#000 var(--s1))}.strip::-webkit-scrollbar{display:none}
 .lift>.sheet{height:42dvh;max-height:none;margin:0;padding:0;display:flex;flex-direction:column;overflow:hidden}.lift>.sheet.one{height:auto;max-height:60dvh}
 .lift .list:first-child>.item:first-child{border-top-color:transparent}
-.browsing>.read,.shooting>:is(.read,.lift){display:none}
+.browsing>:is(.read,.side),.shooting>:is(.read,.side,.lift){display:none}
 @media(prefers-reduced-motion:no-preference){.read{transition:opacity .5s,visibility .5s}}
 
 /* 8. Cards: one place to go on each, swiped through; the one in the middle is chosen. .top is the head of a screen that does not scroll */

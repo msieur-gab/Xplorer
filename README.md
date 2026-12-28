@@ -12,7 +12,7 @@ This first version covers parts of Valencia: El Carmen, the old town around Pla√
 
 While walking, the map is the whole screen. The top is only for reading, and stays silent until there is something to say. The bottom is for touching: the buttons, and a row of tags (sights, art, caf√©s, food, bars, shops). Tap one when you want something, food for example: a sheet rises below the tags with what is open first, nearest first, and how much there is to discover on the way. **All** stays in place and sets everything back. Tap a place to see the way, then **Take me there**. The app never guesses what you need. Every sheet closes with a swipe down, and opens wide with a swipe up. When the GPS is too vague to follow, the app says so.
 
-**Pause** whenever a place deserves more time: nothing touches you, the clock waits, and the map stays as it is. The tags still work, and a walk is ended from there too, where the settings are as well. The phone's back gesture goes one step back inside the app; during a walk it pauses. The camera opens in a sheet over the walk: take the picture, then keep it or go back and take it again. Pictures come out like those of a thermal-printer camera, one black dot for every pixel of the screen, and mark the place you are at or a find of your own. A find is called after its street and keeps its GPS position. At home, in the finished walk, you can give it a name of its own and a sentence, move it, mark it as shareable or remove it; until then it is private. Nothing is shared yet: the mark only records your choice. Finished walks can be opened again; tap a place to find it on the map.
+**Pause** whenever a place deserves more time: nothing touches you, the clock waits, and the map stays as it is. The tags still work, and a walk is ended from there too. The phone's back gesture goes one step back inside the app; during a walk it pauses. The camera opens in a sheet over the walk: take the picture, then keep it or go back and take it again. Pictures come out like those of a thermal-printer camera, one black dot for every pixel of the screen, and mark the place you are at or a find of your own. A find is called after its street and keeps its GPS position. At home, in the finished walk, you can give it a name of its own and a sentence, move it, mark it as shareable or remove it; until then it is private. Nothing is shared yet: the mark only records your choice. Finished walks can be opened again; tap a place to find it on the map.
 
 ## Run it
 
@@ -30,7 +30,7 @@ Each city has its own folder, `data/<country>/<city>/`, such as `data/es/valenci
 - `streets.json` and `osm-named.json`: downloaded, never written by hand (see The map).
 - `RULES` in `js/core.js`: how close, how often, and how poor the GPS may be before it stays silent.
 
-The settings hold a switch that turns everything dark for the evening (prints stay on white paper), and one that hides the places that are not open now. That one is off for now, so every place shows at any hour while testing. The settings open from the first screen and from a pause.
+The settings hold a switch that turns everything dark for the evening (prints stay on white paper), and one that hides the places that are not open now. That one is off for now, so every place shows at any hour while testing. The settings open from the first screen and from the map.
 
 ## Sharing an address with other apps
 

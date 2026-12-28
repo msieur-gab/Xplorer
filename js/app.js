@@ -208,10 +208,11 @@ function turnMap() {
   if (Math.abs(Route.diff(W.rot, want)) < (want ? 8 : 0.1)) return Math.abs(Route.diff(W.faced ?? -999, f ?? 0)) > 8 && (W.faced = f, true);
   W.rot = want; W.faced = f; return true;
 }
-// While being led, the map holds both you and the place, and comes closer as you do. Your own zoom always wins.
+// While being led, the map stays close: the next streets, with the way running off its edge. Near the place it holds you both, and comes closer still.
+// The whole way was seen before setting off, and a tap on the map shows it wide again. Your own zoom always wins.
 function frame() {
   if (view.mine) return; const m = W.lead && W.goal ? dist(W.trail.at(-1), W.goal) * 2.5 : 0;
-  view.span = W.lead && W.goal ? [130, 180, 240, 340, 480, 700, 1000, 1500, 2200, 3000, 4200].find(n => n >= m) ?? 6000 : 240;
+  view.span = W.lead && W.goal ? [130, 180, 240].find(n => n >= m) ?? 340 : 240;
 }
 const draw = () => { if (!W) return; turnMap(); frame(); W.P = paint($('map'), whole, null, W, known); marks(); };
 
@@ -345,8 +346,7 @@ function idle() {
   const pt = W.trail.at(-1), all = left(W.now).map(p => ({ p, m: dist(pt, p.xy) })).sort((x, y) => x.m - y.m);
   nearby(pt, W.now); W.rating = W.spot = null;
   const away = !W.late && W.area && !inside(W.area, pt) && gate(W.area, pt, W.now);
-  const n = all.find(o => o.p.area === W.area) ?? all[0]; W.offer = W.late ? 'home' : !W.active && away || null;
-  const offer = !W.offer ? '' : W.late ? 'Take me back' : 'Take me there';
+  const n = all.find(o => o.p.area === W.area) ?? all[0]; W.offer = W.late ? 'home' : null; const offer = W.late ? 'Take me back' : '';   // being led somewhere starts from a place you chose, never from here
   if (W.late) say('Time to drift back', `Your start is ${far(dist(pt, W.home))} to the ${compass(pt, W.home)}.`, false, offer);
   else if (W.active) say(W.side === 'ahead' ? 'Something ahead' : `Something on your ${W.side}`, `${far(dist(pt, W.active.xy))}. Walk towards it, or walk on.`, false, offer);
   else if (away) say(`${away.name}, ${far(dist(pt, away.xy))}`, `To the ${compass(pt, away.xy)}. ${W.near.length ? things(W.near.length) + ' around you on the way.' : 'Any street will do.'}`, false, offer);
@@ -432,10 +432,10 @@ function go() {
   if (W.lead) check(W.trail.at(-1), W.now); else if (W.spot) { nearby(W.trail.at(-1), W.now); story(); } else idle();
 }
 $('pause').onclick = stay;
-// At the bottom: Pocket, Pause and the camera while you walk. Ending and the settings are one step further, inside the pause, so nothing happens by accident.
+// At the bottom: Pocket, Pause and the camera while you walk. Ending is one step further, inside the pause, so it never happens by accident.
 function bar() {
   const on = !!W?.home, still = !!W?.paused;
-  $('pk').hidden = !on || still; $('pause').hidden = $('shoot').hidden = !on; $('set').hidden = !still; $('pause').setAttribute('aria-label', still ? 'Walk on' : 'Pause'); $('pause').querySelector('use').setAttribute('href', still ? '#i-on' : '#i-pause'); $('pause').classList.toggle('main', still);
+  $('pk').hidden = !on || still; $('pause').hidden = $('shoot').hidden = !on; $('pause').setAttribute('aria-label', still ? 'Walk on' : 'Pause'); $('pause').querySelector('use').setAttribute('href', still ? '#i-on' : '#i-pause'); $('pause').classList.toggle('main', still);
   $('end').hidden = on && !still; $('end').textContent = on ? 'End walk' : 'Cancel'; tags(); if (!W?.browse && !Camera.on) settle();
 }
 
