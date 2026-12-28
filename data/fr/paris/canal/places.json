@@ -1,0 +1,11 @@
+[
+{"id":"artazart","name":"Artazart","at":[48.87268,2.36378],"kind":"shop","text":"Design, photography and picture books, right on the water.","when":[[9,20]],"hours":[[[13.5,19.5]],[[10.5,19.5]],[[10.5,19.5]],[[10.5,19.5]],[[10.5,19.5]],[[10.5,19.5]],[[11,19.5]]],"special":{"2027-01-01":[]}},
+{"id":"idees","name":"Du Pain et des Idées","at":[48.87125,2.3629],"kind":"eat","text":"A baker in a shop from the 1880s, with a painted glass ceiling. Weekdays only.","when":[[8,22]],"hours":[[],[[7,19.5]],[[7,19.5]],[[7,19.5]],[[7,19.5]],[[7,19.5]],[]]},
+{"id":"prune","name":"Chez Prune","at":[48.87162,2.36456],"kind":"cafe","text":"A corner café by the canal. Sit outside and watch the boats go up the locks.","when":[[8,25.75]],"hours":[[[10,25.75]],[[8,25.75]],[[8,25.75]],[[8,25.75]],[[8,25.75]],[[8,25.75]],[[8,25.75]]]},
+{"id":"tenbelles","name":"Ten Belles","at":[48.87349,2.36474],"kind":"cafe","text":"A tiny coffee bar, one street from the water.","when":[[8,19]],"hours":[[[9,17.5]],[[8.5,16.5]],[[8.5,16.5]],[[8.5,16.5]],[[8.5,16.5]],[[8.5,16.5]],[[9,17.5]]]},
+{"id":"philippe","name":"Philippe le Libraire","at":[48.87322,2.36236],"kind":"shop","text":"Comics, and a shop that opens at 11:11.","when":[[9,20]],"hours":[[[11.18,14.23],[15.25,19]],[[11.18,14.23],[15.25,19]],[],[[11.18,14.23],[15.25,19]],[[11.18,14.23],[15.25,19]],[[11.18,14.23],[15.25,19]],[[11.18,14.23],[15.25,19]]],"special":{"2027-01-01":[]}},
+{"id":"saintlouis","name":"Hôpital Saint-Louis","at":[48.87335,2.36788],"kind":"see","text":"A hospital begun in 1607, after the plague. Its old square courtyard is a quiet place on a weekday.","when":[[8,21]],"hours":[[],[[8,17]],[[8,17]],[[8,17]],[[8,17]],[[8,17]],[]]},
+{"id":"grisette","name":"The girl with the flowers","at":[48.8686,2.36745],"kind":"art","text":"A flower seller of 1830, in stone, where the canal goes under the ground.","when":[[8,21]]},
+{"id":"marche","name":"Marché Saint-Martin","at":[48.87074,2.35819],"kind":"eat","text":"A covered market where you can also sit down to eat.","when":[[8,22]],"hours":[[[9,14]],[],[[9,20]],[[9,20]],[[9,20]],[[9,20]],[[9,20]]]},
+{"id":"hoteldunord","name":"Hôtel du Nord","at":[48.87349,2.36414],"kind":"eat","text":"It gave its name to the film of 1938. The film was shot in a studio.","when":[[8,22]],"hours":[[[9,24]],[[9,24]],[[9,24]],[[9,24]],[[9,24]],[[9,26]],[[9,26]]]}
+]

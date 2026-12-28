@@ -1,0 +1,31 @@
+{
+  "name": "Paris",
+  "centre": [
+    48.87,
+    2.354
+  ],
+  "timeZone": "Europe/Paris",
+  "areas": {
+    "marais": "Le Marais",
+    "montmartre": "Montmartre",
+    "canal": "Canal Saint-Martin"
+  },
+  "demo": {
+    "start": [
+      48.8848,
+      2.3386
+    ],
+    "stops": [
+      "jetaime",
+      "passe-muraille",
+      "tzara",
+      "saint-denis",
+      "dalida"
+    ]
+  },
+  "osm": {
+    "marais": "48.8460,2.3444,48.8712,2.3719",
+    "montmartre": "48.8788,2.3274,48.8941,2.3546",
+    "canal": "48.8631,2.3499,48.8790,2.3762"
+  }
+}

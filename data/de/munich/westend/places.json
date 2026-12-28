@@ -1,0 +1,11 @@
+[
+{"id":"umschreibung","name":"Umschreibung","at":[48.13277,11.54032],"kind":"art","text":"A staircase by Olafur Eliasson that goes up, comes down, and leads nowhere. It stands in an office courtyard.","when":[[8,21]]},
+{"id":"snail","name":"Sweet Brown Snail","at":[48.13215,11.54328],"kind":"art","text":"A giant snail by Jason Rhoades and Paul McCarthy, on its slow way across the square.","when":[[8,21]]},
+{"id":"fass","name":"Barrel without a bottom","at":[48.13721,11.53934],"kind":"art","text":"A sculpture by Joseph Michael Neustifter. A sign beside it remembers the Drexler barrel factory.","when":[[8,21]]},
+{"id":"zugspitz","name":"A mountain engine","at":[48.1325,11.54585],"kind":"see","text":"An old engine of the Zugspitze railway, a long way from its mountain.","when":[[8,21]]},
+{"id":"marais-cafe","name":"Ladencafé Marais","at":[48.13775,11.54378],"kind":"cafe","text":"A café among the fittings of an old drapery shop. Much of what you see is for sale.","when":[[8,19]],"hours":[[[10,18]],[],[[8,20]],[[8,20]],[[8,20]],[[8,20]],[[8,20]]]},
+{"id":"kongressbar","name":"Kongress Bar","at":[48.13221,11.54397],"kind":"night","text":"A round red bar in the fifties style, in the old tea house of the congress hall.","when":[[17,26]],"hours":[[],[],[[17,25]],[[17,25]],[[17,25]],[[17,27]],[[17,27]]]},
+{"id":"blackwave","name":"Black Wave Records","at":[48.13834,11.54464],"kind":"shop","text":"A small record shop with short opening hours.","when":[[9,20]],"hours":[[],[],[],[[15,19]],[[15,19]],[[15,19]],[[11,17]]],"special":{"2027-01-01":[]}},
+{"id":"ziegler","name":"Antiquariat Ziegler","at":[48.13967,11.53817],"kind":"shop","text":"Second-hand books. It opens only three days a week.","when":[[9,20]],"hours":[[],[],[],[[10,18]],[],[[10,18]],[[10,13]]],"special":{"2027-01-01":[]}},
+{"id":"stray","name":"Stray Coffee","at":[48.1358,11.54158],"kind":"cafe","text":"A small stop for a good coffee.","when":[[8,19]],"hours":[[[10,16]],[[8,16]],[[8,16]],[[8,16]],[[8,16]],[[8,16]],[[8,16]]]}
+]

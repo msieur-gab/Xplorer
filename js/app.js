@@ -237,6 +237,7 @@ function gate(k, pt, ms) {
   const l = open4(k, ms), p = (l.length ? l : places.filter(p => p.area === k)).sort((a, b) => dist(a.xy, pt) - dist(b.xy, pt))[0];
   return p && { id: 'area-' + k, gate: k, name: city.areas[k], text: '', xy: p.xy, r: 120 };
 }
+const nearest4 = pt => places.reduce((a, b) => dist(b.xy, pt) < dist(a.xy, pt) ? b : a).area;
 const inside = (k, pt) => places.some(p => p.area === k && dist(p.xy, pt) < 200);
 const land = c => new Intl.DisplayNames(['en'], { type: 'region' }).of(c.id.split('/')[0].toUpperCase());   // the folder says the country: es is Spain
 const kmTo = c => Math.hypot((spotLL[0] - c.centre[0]) * 110.6, (spotLL[1] - c.centre[1]) * 111.3 * Math.cos(c.centre[0] * Math.PI / 180));
@@ -255,7 +256,6 @@ function whereTo() {
       where: here ? 'You are here' : m < 50e3 ? `${far(m)} to the ${compass(spot, g.xy)}${m > 2500 ? ', ride there first' : ''}` : '' };
   }).filter(r => r.all.length);
   if (spot) rows.sort((a, b) => a.m - b.m);
-  rows.push({ k: null, name: `Anywhere in ${city.name}`, all: places, about: 'Start where you are, and see what comes', where: '' });
   if (!picked || !rows.some(r => r.k === area)) area = rows[0].k;
   const many = cities.length > 1, town = $('town'); town.replaceChildren(el('small', '', land(city)), el('b', '', city.name)); town.disabled = !many; town.classList.toggle('many', many);
   const cards = rows.map((r, i) => { const b = el('button', 'card', '', el('canvas'), el('span', 'about', '', el('b', '', r.name), el('span', '', r.about), el('small', '', r.where))); b.onclick = () => go(i); return b; });
@@ -299,7 +299,7 @@ const lost = why => { if (W?.home && W.lead && !W.paused) { W.aside = null; $('t
 function fix(lat, lon, err, ms) {
   if (!W || changing || !city) return;                                  // no city yet: the next position will do
   const c = !W.home && !W.sim && closest(lat, lon);                     // the first position of a walk decides its city
-  if (c && c !== city.id) { changing = enter(c).then(() => { if (W) W.area = area; }, () => {}).finally(() => { changing = null; }); return; }
+  if (c && c !== city.id) { changing = enter(c).then(() => { area ??= nearest4(xy(lat, lon)); if (W) W.area = area; }, () => {}).finally(() => { changing = null; }); return; }
   spot(xy(lat, lon), [+lat.toFixed(6), +lon.toFixed(6), Math.round(err)]);
   if (err > RULES.maxError) {                                             // too vague to follow, and it is said, never silent
     if (!W.home) return say('Finding you…', `GPS is within ${Math.round(err)} m. Waiting for better.`);

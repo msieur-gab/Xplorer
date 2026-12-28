@@ -1,0 +1,12 @@
+[
+{"id":"defenseur","name":"The Defender of Time","at":[48.86226,2.3527],"kind":"art","text":"A brass man with a sword, a dragon, a bird and a crab. They fight on this clock from 1979 when it runs, which is not always.","when":[[8,21]]},
+{"id":"enceinte","name":"A tower of the old wall","at":[48.85967,2.35703],"kind":"see","text":"What is left of the wall King Philippe Auguste put around Paris in about 1200.","when":[[8,21]]},
+{"id":"faucheur","name":"The house of the Reaper","at":[48.85586,2.35683],"kind":"see","text":"A tall timbered house that leans over the street. The house of the Sheep is next to it.","when":[[8,21]]},
+{"id":"flamel","name":"The house of Nicolas Flamel","at":[48.86353,2.35313],"kind":"see","text":"Built in 1407 for Nicolas Flamel. Legend says he could turn lead into gold.","when":[[8,21]]},
+{"id":"carnavalet","name":"Musée Carnavalet","at":[48.85768,2.36272],"kind":"see","text":"The story of Paris in two grand old houses. Look for the wall of shop signs.","when":[[8,21]],"hours":[[[10,18]],[],[[10,18]],[[10,18]],[[10,18]],[[10,18]],[[10,18]]],"special":{"2027-01-01":[]}},
+{"id":"ulysse","name":"Librairie Ulysse","at":[48.85151,2.35761],"kind":"shop","text":"A tiny bookshop with nothing but travel. It opens in the afternoon.","when":[[9,20]],"hours":[[],[],[[14,20]],[[14,20]],[[14,20]],[[14,20]],[]],"special":{"2027-01-01":[]}},
+{"id":"ofr","name":"0fr.","at":[48.86571,2.36138],"kind":"shop","text":"Books, magazines and prints piled up to the ceiling, with a small gallery.","when":[[9,20]],"hours":[[[14,19]],[[10,20]],[[10,20]],[[10,20]],[[10,20]],[[10,20]],[[10,20]]],"special":{"2027-01-01":[]}},
+{"id":"cafeotheque","name":"Caféothèque de Paris","at":[48.85444,2.35584],"kind":"cafe","text":"Coffee taken very seriously, near the river.","when":[[8,19]],"hours":[[[9.5,19]],[[9.5,19]],[[9.5,19]],[[9.5,19]],[[9.5,19]],[[9.5,19]],[[9.5,19]]]},
+{"id":"loir","name":"Le Loir dans la Théière","at":[48.85623,2.36105],"kind":"cafe","text":"Old armchairs and tall cakes. The name is the dormouse in the teapot, from Alice.","when":[[8,19]],"hours":[[[9,19.5]],[[9,19.5]],[[9,19.5]],[[9,19.5]],[[9,19.5]],[[9,19.5]],[[9,19.5]]]},
+{"id":"reddoor","name":"Little Red Door","at":[48.86366,2.36359],"kind":"night","text":"Cocktails behind a small red door. It is not the door you go in by.","when":[[17,26]],"hours":[[[17,25]],[[17,25]],[[17,25]],[[17,25]],[[17,25]],[[17,25]],[[17,25]]]}
+]

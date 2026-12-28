@@ -1,0 +1,30 @@
+{
+  "name": "Munich",
+  "centre": [
+    48.133,
+    11.572
+  ],
+  "timeZone": "Europe/Berlin",
+  "areas": {
+    "glockenbach": "Glockenbach",
+    "haidhausen": "Haidhausen",
+    "westend": "Westend"
+  },
+  "demo": {
+    "start": [
+      48.1315,
+      11.5757
+    ],
+    "stops": [
+      "glatteis",
+      "trachtenvogl",
+      "tushita",
+      "optimal"
+    ]
+  },
+  "osm": {
+    "glockenbach": "48.1226,11.5583,48.1383,11.5864",
+    "haidhausen": "48.1222,11.5800,48.1404,11.6083",
+    "westend": "48.1267,11.5299,48.1452,11.5541"
+  }
+}

@@ -18,6 +18,7 @@ async function cityFiles() {
 self.addEventListener('install', e => e.waitUntil(caches.open(SHELL).then(async c => {
   const kept = await cityFiles();
   await c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })));
+  const cities = await (await c.match('data/cities.json')).json(); await c.addAll(cities.map(id => new Request(`data/${id}/city.json`, { cache: 'reload' })));   // the app starts by reading what each city is
   await Promise.all(kept.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {})));
   // Up to release 44 a city was one piece. A phone that has it gets all its neighbourhoods now, or keeps its old release: it must work without a connection.
   for (const u of kept.filter(u => u.endsWith('/streets.json') && u.slice(DATA.length).split('/').length === 3)) {

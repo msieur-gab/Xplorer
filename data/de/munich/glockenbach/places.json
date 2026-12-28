@@ -1,0 +1,10 @@
+[
+{"id":"suedfriedhof","name":"Old South Cemetery","at":[48.13067,11.5666],"kind":"see","text":"Laid out in 1563 for the dead of the plague, outside the city wall. Today it is as much a wood as a cemetery.","when":[[8,17]]},
+{"id":"freddie","name":"Freddie in small stones","at":[48.1328,11.57627],"kind":"art","text":"Freddie Mercury as a mosaic by Franco Notonica, on the wall of the Deutsche Eiche.","when":[[8,21]]},
+{"id":"optimal","name":"Optimal Records","at":[48.13043,11.57144],"kind":"shop","text":"Shelves of records to go through, one by one.","when":[[9,20]],"hours":[[],[[11,20]],[[11,20]],[[11,20]],[[11,20]],[[11,20]],[[11,17.5]]],"special":{"2027-01-01":[]}},
+{"id":"glatteis","name":"glatteis","at":[48.13045,11.57811],"kind":"shop","text":"A bookshop for crime novels, and nothing else.","when":[[9,20]],"hours":[[],[[12.5,19]],[[12.5,19]],[[12.5,19]],[[12.5,19]],[[12.5,19]],[[10,16]]],"special":{"2027-01-01":[]}},
+{"id":"trachtenvogl","name":"Trachtenvogl","at":[48.12914,11.57582],"kind":"cafe","text":"A living room of a café. Good for a long breakfast or a hot chocolate.","when":[[8,19]],"hours":[[[9,22]],[[9,22]],[[9,22]],[[9,22]],[[9,22]],[[9,22]],[[9,22]]]},
+{"id":"tushita","name":"Tushita Teehaus","at":[48.1297,11.57305],"kind":"cafe","text":"A quiet tea house. Take your time with the list.","when":[[8,19]],"hours":[[[9.5,17]],[[11.5,20]],[[11.5,20]],[[11.5,20]],[[9.5,20]],[[9.5,20]],[[9.5,20]]]},
+{"id":"muenchen72","name":"München '72","at":[48.13014,11.56783],"kind":"night","text":"A bar that never left the summer of the 1972 Olympics.","when":[[17,26]],"hours":[[[9,22]],[[17,25]],[[17,25]],[[17,25]],[[17,25]],[[17,26]],[[9,26]]]},
+{"id":"eismacher","name":"Der verrückte Eismacher","at":[48.12812,11.57568],"kind":"eat","text":"Ice cream in flavours nobody asked for. Try one you would not order.","when":[[8,22]],"hours":[[[12,22]],[[12,22]],[[12,22]],[[12,22]],[[12,22]],[[12,22]],[[12,22]]]}
+]

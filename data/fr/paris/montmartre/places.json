@@ -1,0 +1,12 @@
+[
+{"id":"jetaime","name":"The wall of I love you","at":[48.88481,2.33852],"kind":"art","text":"\"I love you\" in more than 200 languages, on blue tiles.","when":[[9,18]]},
+{"id":"passe-muraille","name":"The man in the wall","at":[48.88754,2.33807],"kind":"art","text":"He could walk through walls, until one kept him. From a story by Marcel Aymé, who lived here.","when":[[8,21]]},
+{"id":"dalida","name":"Dalida","at":[48.88855,2.33807],"kind":"art","text":"The singer lived up the street. Many hands have polished the bronze.","when":[[8,21]]},
+{"id":"saint-denis","name":"The saint and his head","at":[48.8882,2.3372],"kind":"art","text":"Saint Denis carries his own head. Legend says he washed it near here and walked on.","when":[[9,18]]},
+{"id":"tzara","name":"The house of Tristan Tzara","at":[48.88804,2.33568],"kind":"see","text":"Adolf Loos built this strict, quiet front in 1926 for the least quiet of poets.","when":[[8,21]]},
+{"id":"vigne","name":"The vines of Montmartre","at":[48.88825,2.3402],"kind":"see","text":"A real vineyard on the back of the hill. You see it best from the street below.","when":[[8,21]]},
+{"id":"halle","name":"Halle Saint-Pierre","at":[48.88484,2.34452],"kind":"see","text":"Art by people who never went to art school, in an old market hall. There is a café inside.","when":[[8,21]],"hours":[[[12,18]],[[11,18]],[[11,18]],[[11,18]],[[11,18]],[[11,18]],[[11,19]]]},
+{"id":"abbesses","name":"Librairie des Abbesses","at":[48.88434,2.33898],"kind":"shop","text":"A neighbourhood bookshop that also opens on Sunday.","when":[[9,20]],"hours":[[[12,19.5]],[[10,20]],[[10,20]],[[10,20]],[[10,20]],[[10,20]],[[10,20]]],"special":{"2027-01-01":[]}},
+{"id":"balades","name":"Balades Sonores","at":[48.88476,2.34634],"kind":"shop","text":"Records, with people who love to talk about them.","when":[[9,20]],"hours":[[[13,19]],[[11.5,19.5]],[[11.5,19.5]],[[11.5,19.5]],[[11.5,19.5]],[[11.5,19.5]],[[11,20]]],"special":{"2027-01-01":[]}},
+{"id":"lapin","name":"Au Lapin Agile","at":[48.88862,2.34],"kind":"night","text":"Songs around a table in a small pink house. Picasso used to come here.","when":[[17,26]],"hours":[[],[],[[21,25]],[],[[21,25]],[[21,25]],[[21,25]]]}
+]
