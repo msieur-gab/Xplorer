@@ -18,7 +18,8 @@ let pad = 0;
 const free = r => { const top = W.browse || Camera.on ? 0 : 84, h = Math.max(60, r.height - pad - top); return { mid: top + h / 2, h }; };
 const settle = () => { pad = Camera.on ? $('lens').offsetHeight : $('lift').offsetHeight - sheetOf.over(); };   // as at rest, however far the sheet is pulled
 
-// ---- the city: its streets and places ship with the app, one folder each (data/<country>/<city>/)
+// ---- the city: its streets and places ship with the app, one folder for each neighbourhood (data/<country>/<city>/<neighbourhood>/).
+// Neighbours overlap, so a way crosses from one to the next. The city's own streets.json holds what lies between them.
 const FIRST = 'es/valencia';                                              // walks saved before there were cities were all here
 let cities = [], city = null;
 function closest(lat, lon) {
@@ -28,7 +29,9 @@ function closest(lat, lon) {
 async function enter(id) {
   if (city?.id === id) return;
   const c = cities.find(c => c.id === id) ?? cities[0], dir = `data/${c.id}/`, get = f => fetch(dir + f).then(r => r.json());
-  const [ways, list] = await Promise.all([get('streets.json'), get('places.json')]);
+  const parts = Object.keys(c.areas), maps = Promise.all(['', ...parts.map(k => k + '/')].map(k => get(k + 'streets.json')));
+  const list = (await Promise.all(parts.map(async k => (await get(k + '/places.json')).map(p => ({ ...p, area: k }))))).flat();
+  const ways = [...new Map((await maps).flat().map(w => [String(w), w])).values()];   // a street two neighbours share is there once
   Core.city(c); city = c; net = null;
   segs = cut(ways); places = list.map(p => ({ ...p, xy: xy(...p.at) }));
   if (!(area in c.areas)) area = null;

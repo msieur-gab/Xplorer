@@ -1,0 +1,5 @@
+[
+{"id": "pedrin", "name": "Ostras Pedrín", "at": [39.47188, -0.37168], "kind": "eat", "text": "A small oyster bar with a good crowd. Stand, order a few, and try the ones cooked in escabeche.", "when": [[11, 16.5], [19, 24]], "hours": [[[11, 16]], [[11, 24]], [[11, 24]], [[11, 24]], [[11, 24]], [[11, 24]], [[11, 24]]], "special": {"2027-01-01": []}},
+{"id": "ficus", "name": "The great ficus of the Parterre", "at": [39.4722, -0.3703], "kind": "see", "text": "Forget the king on his horse and look at the tree. An Australian fig, planted in the 19th century, with roots like walls.", "when": [[8, 22]], "r": 32},
+{"id": "ficus2", "name": "The giants of the Glorieta", "at": [39.47233, -0.36925], "kind": "see", "text": "Three more old figs, with roots that rise out of the ground. Walk around one slowly.", "when": [[8, 22]], "r": 30}
+]

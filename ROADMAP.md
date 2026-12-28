@@ -64,7 +64,7 @@ What went wrong: it reads as a list of settings, not as an invitation.
 
 Version A of three was chosen (cards), built in release 36. "Back in" moved to the settings. What you found on earlier walks is a dot on the card and no longer counted; in a walk it waits at the end of the list. A walk left without ending it is kept.
 
-- [ ] Next: one folder per neighbourhood (`es/valencia/russafa/`) with its places and its streets, each map reaching a little into its neighbours so a way never stops at the edge.
+- [x] One folder per neighbourhood (`es/valencia/russafa/`) with its places and its streets, each map reaching a little into its neighbours so a way never stops at the edge.
 - [ ] Then: "Places on this phone" in the settings, to take neighbourhoods along before a trip.
 
 **Good when:** the choice of where to go is made by looking, not by reading.

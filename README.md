@@ -23,10 +23,11 @@ Any static host over HTTPS works, such as GitHub Pages. Location and vibration n
 
 ## What to change
 
-Each city has its own folder, `data/<country>/<city>/`, such as `data/es/valencia/`, and is listed in `data/cities.json`.
+Each city has its own folder, `data/<country>/<city>/`, such as `data/es/valencia/`, and is listed in `data/cities.json`. Each of its neighbourhoods has a folder in there, such as `data/es/valencia/russafa/`, with its own places and streets.
 
 - `city.json`: its name, its centre (distances are measured from it), its time zone, its neighbourhoods (`areas`), the simulated walk (`demo`), and the boxes its streets are downloaded from (`osm`, south,west,north,east).
-- `places.json`: the places. One sentence each, the neighbourhood they are in (`area`), when they make sense (`when`) and when they are open (`hours`, Sunday first; 25.5 is 1:30 the next morning; `special` for holidays; `r` when a place is large and counts as reached from further away).
+- `<neighbourhood>/places.json`: its places. One sentence each, when they make sense (`when`) and when they are open (`hours`, Sunday first; 25.5 is 1:30 the next morning; `special` for holidays; `r` when a place is large and counts as reached from further away).
+- `<neighbourhood>/streets.json`: every street within 500 m of one of its places. Neighbours overlap, so a way never stops at an edge. The city's own `streets.json` holds what lies in between.
 - `streets.json` and `osm-named.json`: downloaded, never written by hand (see The map).
 - `RULES` in `js/core.js`: how close, how often, and how poor the GPS may be before it stays silent.
 
@@ -38,13 +39,13 @@ Every GitHub Pages site of one account shares the same browser storage. This app
 
 ## The map
 
-Streets come from OpenStreetMap, in each city's `streets.json`: every street is its kind (`residential`, `footway`…) then its name (empty if it has none), then its points. The **Refresh streets** action downloads them again, for every city, from the boxes in each `city.json`. It also runs by itself when a `city.json` or `data/cities.json` changes. Locally: `node tools/fetch-osm.mjs`, or `node tools/fetch-osm.mjs de/munich` for one city.
+Streets come from OpenStreetMap, in the `streets.json` files: every street is its kind (`residential`, `footway`…) then its name (empty if it has none), then its points. The **Refresh streets** action downloads them again, for every city, from the boxes in each `city.json`. It also runs by itself when a `city.json` or `data/cities.json` changes. Locally: `node tools/fetch-osm.mjs`, or `node tools/fetch-osm.mjs de/munich` for one city. After adding or moving a place, run `node tools/split.mjs es/valencia`: it shares the streets out again, without downloading.
 
 The app draws them itself, in black on white and the greys between. Main streets are heavier than streets, and streets heavier than alleys and paths. Your walk carries a light: the streets it touched are in ink, the city around them shows in grey, weaker and weaker, and beyond about 320 metres the unexplored is invisible. A finished walk looks the same. There the map stays in place and a sheet over its foot tells the walk: tap a place, on the map or in the sheet, and the map goes to it. When you are led somewhere, the way ahead is lit too. Hold the map to see every street in ink.
 
 ### Adding a city
 
-1. Make its folder, such as `data/de/munich/`, with a `city.json` (copy Valencia's and change it) and a `places.json`.
+1. Make its folder, such as `data/de/munich/`, with a `city.json` (copy Valencia's and change it), and in it a folder with a `places.json` for each neighbourhood.
 2. Add `"de/munich"` to `data/cities.json`.
 3. Download its streets: `node tools/fetch-osm.mjs de/munich`. `osm-named.json` then lists the named places of OpenStreetMap there, to choose from and to check pins.
 4. Run `node tests/test.js`: every place must sit in one of the city's neighbourhoods and be reachable on foot. Then push.

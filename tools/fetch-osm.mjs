@@ -1,7 +1,8 @@
-// Saves the streets of each city's boxes ("osm" in data/<country>/<city>/city.json), and named places for checking pins.
+// Saves the streets of each city's boxes, shared out over its neighbourhoods (tools/split.mjs) ("osm" in data/<country>/<city>/city.json), and named places for checking pins.
 //   node tools/fetch-osm.mjs              every city in data/cities.json
 //   node tools/fetch-osm.mjs de/munich    only these
 import { readFileSync, writeFileSync } from 'node:fs';
+import { split } from './split.mjs';
 const json = f => JSON.parse(readFileSync(f, 'utf8'));
 const HOSTS = ['https://overpass-api.de', 'https://overpass.private.coffee'];
 const wait = s => new Promise(r => setTimeout(r, s * 1000));
@@ -27,7 +28,7 @@ for (const id of process.argv.slice(2).length ? process.argv.slice(2) : json('da
       named.set(e.type + e.id, { area, at: [n(e.lat ?? e.center.lat), n(e.lon ?? e.center.lon)], name: e.tags.name, kind: e.tags.amenity ?? e.tags.tourism ?? e.tags.historic, hours: e.tags.opening_hours, artist: e.tags.artist_name });
     await wait(5);
   }
-  writeFileSync(dir + 'streets.json', JSON.stringify([...streets.values()]) + '\n');
+  split(dir, [...streets.values()]);
   writeFileSync(dir + 'osm-named.json', '[\n' + [...named.values()].map(x => JSON.stringify(x)).join(',\n') + '\n]\n');
   console.log(id, streets.size, 'streets', named.size, 'named places');
 }

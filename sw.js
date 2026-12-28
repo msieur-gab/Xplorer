@@ -19,6 +19,12 @@ self.addEventListener('install', e => e.waitUntil(caches.open(SHELL).then(async 
   const kept = await cityFiles();
   await c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })));
   await Promise.all(kept.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {})));
+  // Up to release 44 a city was one piece. A phone that has it gets all its neighbourhoods now, or keeps its old release: it must work without a connection.
+  for (const u of kept.filter(u => u.endsWith('/streets.json') && u.slice(DATA.length).split('/').length === 3)) {
+    const dir = u.slice(0, -'streets.json'.length); if (kept.some(k => k.startsWith(dir) && k.slice(dir.length).includes('/'))) continue;
+    const { areas } = await (await fetch(new Request(dir + 'city.json', { cache: 'reload' }))).json();
+    await c.addAll(Object.keys(areas).flatMap(k => ['streets.json', 'places.json'].map(f => new Request(`${dir}${k}/${f}`, { cache: 'reload' }))));
+  }
 }).then(() => self.skipWaiting())));
 
 self.addEventListener('activate', e => e.waitUntil(
