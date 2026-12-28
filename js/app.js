@@ -774,13 +774,15 @@ $('openonly').onclick = () => {
   if (!W?.home) return; tags(true); nearby(W.trail.at(-1), W.now); if (!W.paused && !W.lead && !W.rating) idle();
 };
 openOnly(!!read('xplorer-open-only'));
-// ---- light or dark: your choice is remembered. Prints stay on white paper either way.
-function tint(dark) {
-  document.documentElement.toggleAttribute('data-dark', dark); $('dark').setAttribute('aria-checked', dark);
-  [INK, PAPER] = dark ? ['#f2f2f2', '#000'] : ['#000', '#fff']; document.querySelector('meta[name=theme-color]').content = PAPER;
+// ---- light or dark: like the phone, unless you chose. Prints stay on white paper either way.
+// The page colours the bar at the top. The one at the bottom belongs to Android and follows the phone, so the manifest names no colour.
+const night = matchMedia('(prefers-color-scheme:dark)');
+function tint() {
+  const dark = read('xplorer-dark') ?? night.matches; document.documentElement.toggleAttribute('data-dark', dark);
+  [INK, PAPER] = dark ? ['#f2f2f2', '#000'] : ['#000', '#fff']; document.querySelector('meta[name=theme-color]').content = PAPER; draw(); redraw(); whereTo();
 }
-$('dark').onclick = () => { const d = !document.documentElement.hasAttribute('data-dark'); write('xplorer-dark', d || null); tint(d); draw(); redraw(); };
-tint(!!read('xplorer-dark'));
+choice($('theme'), [[null, 'Like the phone'], [false, 'Light'], [true, 'Dark']], read('xplorer-dark'), v => { write('xplorer-dark', v); tint(); });
+night.addEventListener('change', tint); tint();
 new ResizeObserver(() => { if (W) settle(); draw(); }).observe($('sight'));                 // whatever changes its size, the map is redrawn, never stretched
 new ResizeObserver(redraw).observe($('smap'));
 

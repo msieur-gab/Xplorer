@@ -7,7 +7,7 @@
 <title>Xplorer</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg">
-<script>try { if (localStorage.getItem('xplorer-dark')) document.documentElement.setAttribute('data-dark', ''); } catch {}</script>
+<script>{ let d = null; try { d = localStorage.getItem('xplorer-dark'); } catch {} if (d === 'true' || d !== 'false' && matchMedia('(prefers-color-scheme:dark)').matches) { document.documentElement.setAttribute('data-dark', ''); document.querySelector('meta[name=theme-color]').content = '#000000'; } }</script>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -45,7 +45,8 @@
 <div class="page">
 <div class="head"><button class="round" id="back" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><h2>Settings</h2></div>
 <button class="switch" id="openonly" role="switch" aria-checked="false"><span>Only what is open now<small>Off: every place shows, at any hour.</small></span><i></i></button>
-<button class="switch" id="dark" role="switch" aria-checked="false"><span>Dark</span><i></i></button>
+<h2 class="part">Light or dark</h2>
+<div id="theme" class="row part" role="group" aria-label="Light or dark"></div>
 <h2 class="part">Time to head back</h2>
 <p class="small">After this long, two long touches tell you once.</p>
 <div id="times" class="row part" role="group" aria-label="Time to head back"></div>

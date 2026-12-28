@@ -30,7 +30,7 @@ Each city has its own folder, `data/<country>/<city>/`, such as `data/es/valenci
 - `streets.json` and `osm-named.json`: downloaded, never written by hand (see The map).
 - `RULES` in `js/core.js`: how close, how often, and how poor the GPS may be before it stays silent.
 
-The settings hold a switch that turns everything dark for the evening (prints stay on white paper), and one that hides the places that are not open now. That one is off for now, so every place shows at any hour while testing. The settings open from the first screen and from the map.
+The settings hold a choice between light, dark and like the phone (prints stay on white paper), and a switch that hides the places that are not open now. That one is off for now, so every place shows at any hour while testing. The settings open from the first screen and from the map.
 
 ## Sharing an address with other apps
 
