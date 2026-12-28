@@ -3,12 +3,16 @@
 const Camera = (() => {
   const { el, button, round } = UI;
   let now = null, turn = 0, stream = null, back = null, away = false;      // turn: whatever was started for an earlier step stops by itself
+  // Which way is up on the phone, from its tilt: held sideways, the picture is a landscape, even when the screen does not turn.
+  let up = [0, 1];
+  const tilt = e => { if (e.beta === null || e.gamma === null) return; const b = e.beta * Math.PI / 180, g = e.gamma * Math.PI / 180; up = [-Math.cos(b) * Math.sin(g), Math.sin(b)]; };
+  const quarter = () => (screen.orientation?.angle ?? 0) || Math.abs(up[0]) < 0.5 || Math.abs(up[0]) < Math.abs(up[1]) ? 0 : up[0] > 0 ? -1 : 1;
   const rest = () => { stream?.getTracks().forEach(t => t.stop()); stream = null; };
   const next = () => { rest(); return ++turn; };
 
   // o: { sheet, veil, where() → { name, about }, keep(key), closed() }
-  function open(o) { now = o; o.sheet.hidden = o.veil.hidden = false; aim(); }
-  function close() { if (!now) return; const o = now; next(); now = back = null; away = false; o.sheet.hidden = o.veil.hidden = true; o.sheet.replaceChildren(); o.closed(); }
+  function open(o) { now = o; up = [0, 1]; addEventListener('deviceorientation', tilt); o.sheet.hidden = o.veil.hidden = false; aim(); }
+  function close() { if (!now) return; const o = now; next(); removeEventListener('deviceorientation', tilt); now = back = null; away = false; o.sheet.hidden = o.veil.hidden = true; o.sheet.replaceChildren(); o.closed(); }
   function tell() { if (!now?.said) return; const w = now.where(); now.said.replaceChildren(el('h2', '', w.name), el('p', 'small', w.about)); }
   function lay(view, middle) {
     now.said = el('div', 'said'); tell(); now.view = view;
@@ -29,10 +33,10 @@ const Camera = (() => {
     const pick = el('input'); pick.type = 'file'; pick.accept = 'image/*'; pick.capture = 'environment'; pick.onchange = () => pick.files[0] && develop(pick.files[0]);
     now.view.replaceChildren(el('div', 'stack', '', el('p', '', 'Xplorer cannot use the camera. Allow it in your browser, or take the picture with the phone.'), button('Open the phone’s camera', () => { away = true; pick.click(); })));
   }
-  // What you saw is what you keep: the picture is cut to the shape of the view.
+  // What you saw is what you keep, the way up you held it: portrait or landscape.
   function take(video) {
-    const r = now.view.getBoundingClientRect(), w = video.videoWidth, h = video.videoHeight, k = Math.min(w / r.width, h / r.height), cv = el('canvas');
-    cv.width = Math.round(r.width * k); cv.height = Math.round(r.height * k); cv.getContext('2d').drawImage(video, (cv.width - w) / 2, (cv.height - h) / 2);
+    const r = now.view.getBoundingClientRect(), w = video.videoWidth, h = video.videoHeight, k = Math.min(w / r.width, h / r.height), q = quarter(), cv = el('canvas'), c = cv.getContext('2d'), a = Math.round(r.width * k), b = Math.round(r.height * k);
+    cv.width = q ? b : a; cv.height = q ? a : b; c.translate(cv.width / 2, cv.height / 2); c.rotate(q * Math.PI / 2); c.drawImage(video, -w / 2, -h / 2);
     navigator.vibrate?.(30); video.pause(); return develop(new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.92)));
   }
   async function develop(file) {

@@ -649,7 +649,7 @@ function tint(dark) {
   document.documentElement.toggleAttribute('data-dark', dark); $('dark').setAttribute('aria-checked', dark);
   [INK, PAPER] = dark ? ['#f2f2f2', '#000'] : ['#000', '#fff']; document.querySelector('meta[name=theme-color]').content = PAPER;
 }
-$('dark').onclick = () => { const d = !document.documentElement.hasAttribute('data-dark'); write('xplorer-dark', d || null); tint(d); };
+$('dark').onclick = () => { const d = !document.documentElement.hasAttribute('data-dark'); write('xplorer-dark', d || null); tint(d); draw(); redraw(); };
 tint(!!read('xplorer-dark'));
 new ResizeObserver(() => draw()).observe($('sight'));                 // whatever changes its size, the map is redrawn, never stretched
 new ResizeObserver(redraw).observe($('smap'));
