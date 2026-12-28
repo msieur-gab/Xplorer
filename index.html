@@ -13,25 +13,22 @@
 <body>
 <svg hidden>
 <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></symbol>
+<symbol id="i-walks" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/></symbol>
 <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l5 5L19 7"/></symbol>
 <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></symbol>
 </svg>
 <section id="home" class="screen split">
-<div class="page">
-<div class="head"><h1>Xplorer</h1><button class="round gear" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button></div>
-<p>Take any street you like. A touch tells you when something close is worth a look.</p>
-<div id="lands"></div>
-<div id="past" hidden><h2 class="part">Your walks</h2><div id="walks" class="list"></div></div>
-</div>
-<div class="dock">
-<p class="small" id="state" aria-live="polite"></p>
-<div id="times" class="row fill" role="group" aria-label="Back here in"><span class="small">Back in</span></div>
-<div class="row fill"><button id="cont" hidden>Continue</button><button class="main" id="go">Start walking</button></div>
-</div>
+<div class="top"><button id="town" class="town"></button><button id="trips" class="round" aria-label="Your walks" hidden><svg class="icon" aria-hidden="true"><use href="#i-walks"/></svg></button><button class="round gear" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button></div>
+<div id="hand" class="hand" role="group" aria-label="Where to"></div>
+<div id="dots" class="dots" aria-hidden="true"></div>
+<div class="dock"><p class="small" id="state" aria-live="polite"></p><div class="row fill"><button id="cont" hidden>Continue</button><button class="main" id="go">Start walking</button></div></div>
+<div id="shade" class="shade" hidden></div>
+<div id="towns" class="sheet low" hidden><div class="grab"><h2>Where to</h2></div><div class="body" id="towns-body"></div></div>
 </section>
+<section id="past" class="screen split" hidden><div class="page"><div class="head"><button class="round" id="past-back" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><h2>Your walks</h2></div><div id="walks" class="list"></div></div></section>
 <section id="walk" class="screen split" hidden>
-<div class="stage" id="sight"><canvas id="map" aria-label="Map of your walk"></canvas><button id="seek" class="tl" hidden></button><button class="round gear tr" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button><button class="round big br shoot" aria-label="Take a picture"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg></button><div id="veil" hidden></div></div>
+<div class="stage" id="sight"><canvas id="map" aria-label="Map of your walk"></canvas><button id="seek" class="tl" hidden></button><button class="round gear tr" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button><button class="round big br shoot" aria-label="Take a picture"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg></button><div id="veil" class="shade" hidden></div></div>
 <div id="lens" class="sheet lens" hidden></div>
 <div id="places" class="sheet half" hidden><div class="grab" id="places-top"></div><div class="body stack" id="places-body"></div></div>
 <div class="sheet stack" aria-live="polite"><div><h2 id="t"></h2><p id="d"></p></div><button id="point" hidden>Take me there</button><div class="row" id="rate" hidden><button data-r="good">Good</button><button data-r="noise">Noise</button></div></div>
@@ -42,6 +39,9 @@
 <div class="head"><button class="round" id="back" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><h2>Settings</h2></div>
 <button class="switch" id="openonly" role="switch" aria-checked="false"><span>Only what is open now<small>Off: every place shows, at any hour.</small></span><i></i></button>
 <button class="switch" id="dark" role="switch" aria-checked="false"><span>Dark</span><i></i></button>
+<h2 class="part">Time to head back</h2>
+<p class="small">After this long, two long touches tell you once.</p>
+<div id="times" class="row part" role="group" aria-label="Time to head back"></div>
 <h2 class="part">What you will feel</h2>
 <p class="small">One touch: left. Two: right. Three: ahead. One long: you are there. Two long: time to drift back.</p>
 <div class="row part"><button data-try="left">Left</button><button data-try="right">Right</button><button data-try="ahead">Ahead</button><button data-try="here">Here</button><button data-try="back">Back</button></div>

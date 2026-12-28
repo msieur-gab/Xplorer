@@ -32,17 +32,20 @@ const streetsOf = id => { const segs = []; for (const w of require(`../data/${id
 const G = R.graph(streetsOf('es/valencia')), starts = { reina: [39.4745, -.3752], serrans: [39.4790, -.3760], russafa: [39.4615, -.3730], cabanyal: [39.4700, -.3310] };
 for (const [n, s] of Object.entries(starts)) { const a = C.xy(...s), q = C.nearest(P, new Set(), a, at('2026-12-28T11:00')), w = R.find(G, a, q.xy); assert.ok(w, n); const d = C.dist(a, q.xy); assert.ok(w.length < d * 3 + 120, n); console.log(n, '->', q.name, Math.round(d), 'm straight,', Math.round(w.length), 'm walking,', w.turns.length, 'turns'); }
 // The neighbourhood you chose is the one you see, even when you stand in another that touches it.
-const corner = C.xy(39.46487, -.36731); assert.equal(C.zone(P, corner), 'borriana'); assert.equal(C.area(P, corner, 'russafa'), 'russafa'); assert.equal(C.area(P, corner, null), 'borriana');
+const door = by('valldigna').xy; assert.equal(C.zone(P, door), 'carmen'); assert.equal(C.area(P, door, 'centre'), 'centre'); assert.equal(C.area(P, door, null), 'carmen');
 // A real way, not a dotted line, from every corner around Ruzafa to each of its places: big avenues can be crossed.
 {
   const near = streetsOf('es/valencia').map(g => g[0]), far = [];
   for (let la = 39.459; la < 39.4672; la += .0016) for (let lo = -.3775; lo < -.363; lo += .0022) {
     const c = C.xy(la, lo), from = near.reduce((b, p) => C.dist(p, c) < C.dist(b, c) ? p : b);
-    for (const p of P.filter(p => ['russafa', 'borriana'].includes(p.area))) { if (!R.way(G, from, p.xy)) far.push(`${C.geo(from).map(x => x.toFixed(5))} to ${p.id}`); }
+    for (const p of P.filter(p => p.area === 'russafa')) { if (!R.way(G, from, p.xy)) far.push(`${C.geo(from).map(x => x.toFixed(5))} to ${p.id}`); }
   }
   assert.deepEqual(far, []);
-  const a = C.xy(39.46697, -.36888), b = by('test-copper').xy; assert.ok(R.way(G, a, b).length < 1.5 * C.dist(a, b) + 100, 'Gran Via can be crossed');
+  const a = C.xy(39.46697, -.36888), b = by('dor').xy; assert.ok(R.way(G, a, b).length < 1.5 * C.dist(a, b) + 100, 'Gran Via can be crossed');
 }
+// The time on a card: five minutes a place and the walk between them, said in half hours.
+assert.equal(C.wander([]), 0); assert.equal(Math.round(C.wander([{ xy: [0, 0] }, { xy: [0, 700] }])), 23);
+assert.deepEqual([12, 30, 50, 94, 168, 230].map(C.spell), ['about 20 min', 'about 30 min', 'about 1 h', 'about 1 h 30', 'about 3 h', 'about 4 h']);
 // Every city: its files, its neighbourhoods, and every place reachable on foot from another.
 for (const id of require('../data/cities.json')) {
   const c = city(id); C.city(c);

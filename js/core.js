@@ -40,6 +40,14 @@ const Core = (() => {
   // The neighbourhood of this walk: the one you chose, wherever you stand. Without a choice, the one you are in.
   const area = (places, pt, chosen) => chosen ?? zone(places, pt);
 
+  // How long to wander through these places, in minutes: from each to the nearest one left, at an easy pace, five minutes at each.
+  function wander(places) {
+    const rest = [...places]; let at = rest.shift(), m = 0; if (!at) return 0;
+    while (rest.length) { const i = rest.reduce((b, p, i) => dist(p.xy, at.xy) < dist(rest[b].xy, at.xy) ? i : b, 0), [n] = rest.splice(i, 1); m += dist(at.xy, n.xy); at = n; }
+    return places.length * 5 + m * 1.3 / 70;
+  }
+  const spell = min => min < 25 ? 'about 20 min' : min < 45 ? 'about 30 min' : (h => `about ${Math.floor(h)} h${h % 1 ? ' 30' : ''}`)(Math.round(min / 30) / 2);
+
   // Opening hours are decimal hours on the city's own time; 25.5 means 1:30 the next morning.
   function local(ms) {
     const p = {};
@@ -75,6 +83,6 @@ const Core = (() => {
     }
     return best;
   }
-  return { city, xy, geo, dist, turn, side, compass, nearest, zone, area, far, local, timely, isOpen, choose, snap, RULES };
+  return { city, xy, geo, dist, turn, side, compass, nearest, zone, area, wander, spell, far, local, timely, isOpen, choose, snap, RULES };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

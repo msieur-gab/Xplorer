@@ -4,11 +4,11 @@ A way to discover a city without looking at a screen.
 
 You take any street you like. The app never plans a route. Within 200 metres, a discovery appears on the map as an empty circle, with its distance but no name. Within 70 metres you feel it: one touch for left, two for right, three for ahead. Walk towards it and the phone leads you through the last streets, with a long touch when you are there. Walk on and it goes quiet. If you want to be led from further away, tap **Take me there**.
 
-If you gave a time to be back, two long touches say when to drift home. Once.
+After the time you set in the settings (two hours unless you change it), two long touches say when to drift home. Once.
 
 The map is a light around your walk. Streets turn to ink as you walk them, the city around them fades to nothing, and the map shows what you discovered. Tap it to see the neighbourhood, tap a place to read about it, pinch and drag to look around, hold it to see every street.
 
-This first version covers parts of Valencia: El Carmen, the old town around Plaça de la Reina and Plaça de la Mare de Déu, Russafa and El Cabanyal. Pick a neighbourhood, or start where you are and it leads you to whatever is nearest. The app opens the city closest to you. It is a test on a phone, before the touches move to the wrist and the map to an e-ink screen.
+This first version covers parts of Valencia: El Carmen, the old town around Plaça de la Reina and Plaça de la Mare de Déu, Russafa and El Cabanyal. Each neighbourhood is a card on the first screen, the nearest first: its streets, in ink where you have walked, what is left to discover and about how long it takes. Swipe to one, or start where you are and it leads you to whatever is nearest. The app opens the city closest to you. It is a test on a phone, before the touches move to the wrist and the map to an e-ink screen.
 
 The button at the top left lists what is still to discover around you: name, kind, story, distance and opening hours. Tap one to see the way, then **Take me there**. Every sheet closes with a swipe down, and opens wide with a swipe up. When the GPS is too vague to follow, the app says so.
 

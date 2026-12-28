@@ -3,10 +3,10 @@ const { el, button, round, item, choice, calm, twice, glide, slide, fingers } = 
 const { xy, dist, side, compass, nearest, far, choose, snap, RULES } = Core;
 const TOUCH = { left: [180], right: [180, 160, 180], ahead: [90, 110, 90, 110, 90], here: [900], back: [350, 250, 350] };
 let INK = '#000', PAPER = '#fff';
-let places = [], segs = [], known = new Float32Array(0), hours = 2, W = null, whole = false, view, lock = null, watch = null, sim = null;
+let places = [], segs = [], known = new Float32Array(0), hours = 0, W = null, whole = false, view, lock = null, watch = null, sim = null;
 
 const touch = k => navigator.vibrate?.(TOUCH[k]);
-const show = id => { ['home', 'walk', 'sum'].forEach(s => $(s).hidden = s !== id); guard(); };
+const show = id => { ['home', 'past', 'walk', 'sum'].forEach(s => $(s).hidden = s !== id); if (id === 'home') whereTo(); guard(); };
 const wide = () => ({ span: 240, x: 0, y: 0 });                          // the usual view of a walk, in metres across
 // The card is settled completely before the map is drawn, because its height decides the height of the map.
 const say = (t, d = '', rate = false, offer = '') => {
@@ -51,7 +51,7 @@ async function load() {
     cities = await Promise.all((await (await fetch('data/cities.json')).json()).map(async id => ({ id, ...await (await fetch(`data/${id}/city.json`)).json() })));
     const kept = read('xplorer-city'); await enter(cities.some(c => c.id === kept) ? kept : cities[0].id);
     try { localStorage.removeItem('xplorer-streets-1'); } catch {}
-    $('state').textContent = ''; locate();
+    $('state').textContent = ''; whereTo(); locate();
   } catch { $('state').textContent = 'The streets could not load. Reopen the app while online.'; }
 }
 
@@ -76,6 +76,44 @@ function smooth(run) {
   for (let k = 0; k < 2; k++) { const b = [a[0]]; for (let i = 1; i < a.length; i++) { const p = a[i - 1], q = a[i]; b.push([p[0] * .75 + q[0] * .25, p[1] * .75 + q[1] * .25], [p[0] * .25 + q[0] * .75, p[1] * .25 + q[1] * .75]); } if (a.length > 1) b.push(a.at(-1)); a = b; }
   return a;
 }
+// The streets, each step with its own ink (0 to 1), in a few shades. Neighbouring steps of one street in one shade make one line.
+function streets(c, P, s, [cx, cy], reach, ink, fine) {                         // reach: what is further than this from the middle is off the screen
+  const SHADES = 24, I = rgb(INK), Q = rgb(PAPER), grey = n => `rgb(${I.map((v, j) => Math.round(Q[j] + (v - Q[j]) * n / SHADES)).join(',')})`;
+  const lines = new Map(); let last = -2, run = null;
+  const small = s < 0.2;                                                 // far out, unwalked alleys and paths are only noise
+  segs.forEach((g, i) => {
+    if (g.kind === 3) return;                                            // crossings are for finding the way, not for drawing
+    if (Math.abs(g[0][0] - cx) > reach || Math.abs(g[0][1] - cy) > reach) return;
+    const n = Math.round(ink(g, i, small) * SHADES); if (!n) return;
+    const key = n * 3 + g.kind;
+    if (last === i - 1 && run.key === key && segs[last].way === g.way) run.push(g[1]);
+    else { run = [g[0], g[1]]; run.key = key; (lines.get(key) ?? lines.set(key, []).get(key)).push(run); }
+    last = i;
+  });
+  const thin = fine ?? (s >= 0.8 ? 1 : s >= 0.3 ? 0.65 : 0.45);                   // palest first and finest first, so ink sits on top
+  [...lines.keys()].sort((a, b) => (a / 3 | 0) - (b / 3 | 0) || b % 3 - a % 3).forEach(key => {
+    c.strokeStyle = grey(key / 3 | 0); c.lineWidth = LOOK.weight[key % 3] * thin; c.beginPath();
+    for (const ln of lines.get(key)) { c.moveTo(...P(ln[0])); for (let j = 1; j < ln.length; j++) c.lineTo(...P(ln[j])); }
+    c.stroke();
+  });
+}
+// How far every step of street is from the nearest of these points; beyond far it does not matter.
+function around4(pts, far) {
+  const G = new Map(), k = (x, y) => Math.floor(x / far) * 1e5 + Math.floor(y / far), m = new Float32Array(segs.length).fill(Infinity);
+  for (const p of pts) { const id = k(...p); G.has(id) ? G.get(id).push(p) : G.set(id, [p]); }
+  segs.forEach(([a], i) => { for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (const p of G.get(k(a[0] + x * far, a[1] + y * far)) ?? []) { const d = dist(p, a); if (d < m[i]) m[i] = d; } });
+  return m;
+}
+// A neighbourhood at rest, on its card: light around its places, ink where you have walked, a ring for what is left and a dot for what you found.
+function portrait(cv, spots, found, light, inked, room) {
+  const r = cv.getBoundingClientRect(), k = devicePixelRatio || 1; if (!r.width || !spots.length) return;
+  cv.width = r.width * k; cv.height = r.height * k; const c = cv.getContext('2d'); c.scale(k, k); c.fillStyle = PAPER; c.fillRect(0, 0, r.width, r.height); c.lineCap = c.lineJoin = 'round';
+  const X = spots.map(p => p.xy[0]), Y = spots.map(p => p.xy[1]), a = Math.min(...X), b = Math.max(...X), d = Math.min(...Y), e = Math.max(...Y), cx = (a + b) / 2, cy = (d + e) / 2, h = r.height - room;
+  const s = Math.min((r.width - 68) / Math.max(520, b - a), (h - 80) / Math.max(520, e - d)), P = p => [r.width / 2 + (p[0] - cx) * s, h / 2 - (p[1] - cy) * s];
+  streets(c, P, s, [cx, cy], Math.hypot(r.width, r.height) / 2 / s + room / s, (g, i, small) => { const v = Math.max(ease(inked[i], ...LOOK.ink), LOOK.grey * ease(light[i], LOOK.light[0], LOOK.light[1])); return small && g.kind === 2 && v <= LOOK.grey ? 0 : v; }, s < 0.12 ? 0.45 : 0.7);
+  c.strokeStyle = INK; c.lineWidth = 1.6; const size = s < 0.12 ? 2 : 3.6;
+  for (const p of [...spots].sort((a, b) => found.has(a.id) - found.has(b.id))) { const was = found.has(p.id); c.fillStyle = was ? INK : PAPER; c.beginPath(); c.arc(...P(p.xy), was ? size + 1 : size, 0, 7); c.fill(); c.stroke(); }
+}
 // fit: where to look, { x, y, span, far }, for a finished walk; without it, the live view around the walker
 function paint(cv, all, fit, W, known, pick) {
   const r = cv.getBoundingClientRect(), k = devicePixelRatio || 1;
@@ -92,29 +130,12 @@ function paint(cv, all, fit, W, known, pick) {
   const P = p => { const x = (p[0] - cx) * s, y = (p[1] - cy) * s; return [r.width / 2 + x * cos - y * sin, r.height / 2 - x * sin - y * cos]; };
   // aim: the way on the map, to where you are led or to the place you are looking at in the list
   const list = !fit && W.browse, aim = list ? list.p && { goal: list.p.xy, route: list.route, along: 0 } : !fit && W.lead && W.goal && { goal: W.goal, route: W.route, along: W.along }, led = !fit && (list || W.lead);
-  // How much ink each step of street gets, in a few shades. Neighbouring steps of one street in one shade make one line.
   const way = aim ? beside(aim.route, aim.goal) : list && beside(null, list.spots), halo = all || led ? 0 : ease((fit ?? view).span, ...LOOK.halo);
-  const reach = Math.hypot(r.width, r.height) / 2 / s + 15, SHADES = 24;            // skip what is off the screen
-  const I = rgb(INK), Q = rgb(PAPER), grey = n => `rgb(${I.map((v, j) => Math.round(Q[j] + (v - Q[j]) * n / SHADES)).join(',')})`;
-  const lines = new Map(); let last = -2, run = null;
-  const small = s < 0.2;                                                 // far out, unwalked alleys and paths are only noise
-  segs.forEach((g, i) => {
-    if (g.kind === 3) return;                                            // crossings are for finding the way, not for drawing
-    if (Math.abs(g[0][0] - cx) > reach || Math.abs(g[0][1] - cy) > reach) return;
+  streets(c, P, s, [cx, cy], Math.hypot(r.width, r.height) / 2 / s + 15, (g, i, small) => {
     let a = all ? 1 : lit(Math.min(known[i] ?? Infinity, way ? way[i] : Infinity), far);
-    if (!a || small && g.kind === 2 && a <= LOOK.grey) return;
+    if (!a || small && g.kind === 2 && a <= LOOK.grey) return 0;
     if (halo) { const [x, y] = P(g[0]); a *= 1 - halo * (1 - ease(Math.hypot(x / r.width * 2 - 1, y / r.height * 2 - 1), ...LOOK.edge)); }
-    const n = Math.round(a * SHADES); if (!n) return;
-    const key = n * 3 + g.kind;
-    if (last === i - 1 && run.key === key && segs[last].way === g.way) run.push(g[1]);
-    else { run = [g[0], g[1]]; run.key = key; (lines.get(key) ?? lines.set(key, []).get(key)).push(run); }
-    last = i;
-  });
-  const thin = s >= 0.8 ? 1 : s >= 0.3 ? 0.65 : 0.45;                   // palest first and finest first, so ink sits on top
-  [...lines.keys()].sort((a, b) => (a / 3 | 0) - (b / 3 | 0) || b % 3 - a % 3).forEach(key => {
-    c.strokeStyle = grey(key / 3 | 0); c.lineWidth = LOOK.weight[key % 3] * thin; c.beginPath();
-    for (const ln of lines.get(key)) { c.moveTo(...P(ln[0])); for (let j = 1; j < ln.length; j++) c.lineTo(...P(ln[j])); }
-    c.stroke();
+    return a;
   });
   c.strokeStyle = INK;
   const line = (w, ink, path) => { c.strokeStyle = ink; c.lineWidth = w; c.beginPath(); path(); c.stroke(); c.strokeStyle = INK; };
@@ -198,8 +219,8 @@ function words(pt) {
 
 // ---- where to: a neighbourhood gives you a direction, not a route. Everything on the way still counts.
 // A city you pick stays until the page is opened again; a real walk always goes by where you are.
-let area = null, spotLL = null, chosen = false;
-const left = ms => places.filter(p => Core.timely(p, ms) && !W?.found.some(f => f.id === p.id));   // still to find
+let area = null, spotLL = null, chosen = false, picked = false;            // picked: you chose the neighbourhood, so the nearest one no longer comes first
+const left = ms => places.filter(p => Core.timely(p, ms) && !W?.found.some(f => f.id === p.id) && !W?.before.has(p.id));   // still to find, on this walk or an earlier one
 const open4 = (k, ms) => left(ms).filter(p => p.area === k);
 const now4 = () => RULES.openOnly ? ' open now' : '';                       // every count says what it counts
 const things = n => n === 1 ? '1 discovery' : `${n || 'No'} discoveries`;
@@ -211,34 +232,57 @@ function gate(k, pt, ms) {
 const inside = (k, pt) => places.some(p => p.area === k && dist(p.xy, pt) < 200);
 const land = c => new Intl.DisplayNames(['en'], { type: 'region' }).of(c.id.split('/')[0].toUpperCase());   // the folder says the country: es is Spain
 const kmTo = c => Math.hypot((spotLL[0] - c.centre[0]) * 110.6, (spotLL[1] - c.centre[1]) * 111.3 * Math.cos(c.centre[0] * Math.PI / 180));
+const walksHere = () => (read(PAST) ?? []).filter(w => (w.city ?? FIRST) === city.id);
+const foundBefore = () => new Set(walksHere().flatMap(w => w.found.map(p => p.id)));
+// The first screen: a card for each neighbourhood, the nearest first. The one in the middle is where you go.
+let inkOf = null, lightOf = new Map();                                      // worked out once for a city; the ink again after each walk
 function whereTo() {
-  // The selection comes first: countries, their cities, and the chosen neighbourhoods of the city you are looking at, nearest first.
-  const spot = spotLL && xy(...spotLL), now = Date.now();
-  const rows = Object.entries(city?.areas ?? {}).map(([k, name]) => {
-    const g = spot && gate(k, spot, now), m = g ? dist(spot, g.xy) : Infinity, here = !!spot && inside(k, spot), n = `${things(open4(k, now).length)}${now4()}.`;
-    return { k, name, m: here ? 0 : m, about: here ? `You are here. ${n}` : m < 50e3 ? `${far(m)} to the ${compass(spot, g.xy)}. ${n}${m > 2500 ? ' Ride there first.' : ''}` : n };
-  });
+  if (!city || $('home').hidden) return;
+  const past = walksHere(), before = foundBefore(), spot = spotLL && xy(...spotLL), now = Date.now(), sign = `${city.id} ${past.map(w => w.t0)}`;
+  if (lightOf.city !== city.id) { lightOf = new Map(); lightOf.city = city.id; }
+  if (inkOf?.sign !== sign) { inkOf = around4(past.flatMap(w => w.trail), LOOK.ink[1]); inkOf.sign = sign; }
+  const rows = Object.entries(city.areas).map(([k, name]) => {
+    const g = spot && gate(k, spot, now), m = g ? dist(spot, g.xy) : Infinity, here = !!spot && inside(k, spot), all = places.filter(p => p.area === k), todo = open4(k, now).filter(p => !before.has(p.id));
+    return { k, name, m: here ? 0 : m, all, about: todo.length ? `${todo.length} to discover${now4()}, ${Core.spell(Core.wander(todo))}` : RULES.openOnly && all.some(p => !before.has(p.id)) ? 'Nothing is open now' : 'You have found everything here',
+      where: here ? 'You are here' : m < 50e3 ? `${far(m)} to the ${compass(spot, g.xy)}${m > 2500 ? ', ride there first' : ''}` : '' };
+  }).filter(r => r.all.length);
   if (spot) rows.sort((a, b) => a.m - b.m);
-  const row = (name, about, k) => { const b = item(name, about, () => { area = k; whereTo(); }); b.classList.toggle('on', k === area); return b; };
-  const areas = el('div', 'list pick');
-  areas.append(...rows.map(r => row(r.name, r.about, r.k)), row(`Anywhere in ${city?.name}`, 'Start where you are, and see what comes.', null));
-  const town = c => {
-    const m = spotLL && kmTo(c), names = Object.values(c.areas), b = item(c.name, `${m === null ? '' : m < 15 ? 'You are here. ' : `${Math.round(m)} km away. `}${names.length} ${names.length === 1 ? 'neighbourhood' : 'neighbourhoods'} to explore.`,
-      () => { chosen = true; enter(c.id).then(whereTo, () => { $('state').textContent = `${c.name} could not load. Try again while online.`; }); }, 'large');
-    b.setAttribute('aria-expanded', c === city); return c === city ? [b, areas] : [b];
+  rows.push({ k: null, name: `Anywhere in ${city.name}`, all: places, about: 'Start where you are, and see what comes', where: '' });
+  if (!picked || !rows.some(r => r.k === area)) area = rows[0].k;
+  const many = cities.length > 1, town = $('town'); town.replaceChildren(el('small', '', land(city)), el('b', '', city.name)); town.disabled = !many; town.classList.toggle('many', many);
+  const cards = rows.map((r, i) => { const b = el('button', 'card', '', el('canvas'), el('span', 'about', '', el('b', '', r.name), el('span', '', r.about), el('small', '', r.where))); b.onclick = () => go(i); return b; });
+  const hand = $('hand'), middle = c => c.offsetLeft - (hand.clientWidth - c.offsetWidth) / 2, go = (i, behavior = 'smooth') => hand.scrollTo({ left: middle(cards[i]), behavior });
+  const mark = () => { cards.forEach((c, i) => { c.classList.toggle('on', rows[i].k === area); c.setAttribute('aria-pressed', rows[i].k === area); }); [...$('dots').children].forEach((d, i) => d.classList.toggle('on', rows[i].k === area)); };
+  hand.onscroll = null; hand.replaceChildren(...cards); $('dots').replaceChildren(...rows.map(() => el('i'))); mark();
+  cards.forEach((c, i) => { const r = rows[i]; if (!lightOf.has(r.k)) lightOf.set(r.k, around4(r.all.map(p => p.xy), LOOK.light[1])); portrait(c.firstChild, r.all, before, lightOf.get(r.k), inkOf, 110); });
+  go(rows.findIndex(r => r.k === area), 'instant');
+  hand.onscroll = () => {                                                  // whatever card is in the middle is the one chosen, always
+    if (!hand.clientWidth || cards[0].parentElement !== hand) return; const i = cards.reduce((b, c, i) => Math.abs(middle(c) - hand.scrollLeft) < Math.abs(middle(cards[b]) - hand.scrollLeft) ? i : b, 0);
+    if (rows[i].k !== area) { area = rows[i].k; picked = true; mark(); }
   };
-  const lands = Map.groupBy ? Map.groupBy(cities, land) : cities.reduce((m, c) => m.set(land(c), [...m.get(land(c)) ?? [], c]), new Map());
-  $('lands').replaceChildren(...[...lands].flatMap(([name, list]) => [el('h3', 'part', name), ...list.flatMap(town)]));
 }
+// Another city: the countries, and the cities in them.
+const townSheet = slide($('towns'), { close: () => towns(false) });
+function towns(open) {
+  $('towns').hidden = $('shade').hidden = !open; if (!open) { townSheet.reset(); return guard(); }
+  const lands = new Map(); for (const c of cities) lands.set(land(c), [...lands.get(land(c)) ?? [], c]);
+  $('towns-body').replaceChildren(...[...lands].flatMap(([name, list]) => [el('h3', 'part', name), ...list.map(c => {
+    const n = Object.keys(c.areas).length, m = spotLL ? kmTo(c) : null, b = item(c.name, `${n} ${n === 1 ? 'neighbourhood' : 'neighbourhoods'}${m === null ? '' : m < 15 ? ', you are here' : `, ${Math.round(m)} km away`}`, () => {
+      towns(false); chosen = true; if (c === city) return; enter(c.id).then(() => { picked = false; $('state').textContent = ''; whereTo(); }, () => { $('state').textContent = `${c.name} could not load. Try again while online.`; });
+    }, 'large'); return b;
+  })])); guard();
+}
+$('town').onclick = () => towns(true); $('shade').onclick = () => towns(false);
+new ResizeObserver(() => { const r = $('hand').getBoundingClientRect(), size = `${r.width} ${r.height}`; if (r.width && size !== $('hand').size) { $('hand').size = size; whereTo(); } }).observe($('hand'));
 // Your position is only read here if you already allowed it; nothing pops up.
 function locate() {
-  whereTo(); navigator.permissions?.query({ name: 'geolocation' }).then(s => s.state === 'granted' && navigator.geolocation.getCurrentPosition(async p => { const { latitude: la, longitude: lo } = p.coords; try { if (!W && !chosen) await enter(closest(la, lo)); } catch {} spotLL = [la, lo]; whereTo(); }, () => {}, { maximumAge: 60e3, timeout: 20000 })).catch(() => {});
+  navigator.permissions?.query({ name: 'geolocation' }).then(s => s.state === 'granted' && navigator.geolocation.getCurrentPosition(async p => { const { latitude: la, longitude: lo } = p.coords; try { if (!W && !chosen) await enter(closest(la, lo)); } catch {} spotLL = [la, lo]; whereTo(); }, () => {}, { maximumAge: 60e3, timeout: 20000 })).catch(() => {});
 }
 
 // ---- walking
 function begin(isSim) {
-  W = { t0: 0, home: null, trail: [], found: [], seen: new Set(), last: -Infinity, active: null, late: false, lead: null, offer: null, met: 0, side: '', rating: null, rot: 0, goal: null, route: null, along: 0, tried: -Infinity, told: null, lined: false, moving: false, area, until: 0, title: '', log: [], sim: isSim, way: null, paused: 0, near: null };
-  known = new Float32Array(segs.length).fill(Infinity); sought = 0; $('seek').hidden = true; view = wide(); show('walk'); say('Finding you…', 'This works best under open sky.');
+  W = { t0: 0, home: null, trail: [], found: [], seen: new Set(), last: -Infinity, active: null, late: false, lead: null, offer: null, met: 0, side: '', rating: null, rot: 0, goal: null, route: null, along: 0, tried: -Infinity, told: null, lined: false, moving: false, area, until: 0, title: '', log: [], sim: isSim, way: null, paused: 0, near: null, before: isSim ? new Set() : foundBefore() };
+  W.seen = new Set(W.before); hours = homeIn; known = new Float32Array(segs.length).fill(Infinity); sought = 0; $('seek').hidden = true; view = wide(); show('walk'); say('Finding you…', 'This works best under open sky.');
 }
 let changing = null;
 const lost = why => { if (W?.home && W.lead && !W.paused) { $('d').hidden = false; $('d').textContent = why; } };
@@ -406,7 +450,7 @@ const hoursOf = (p, ms) => { if (!Core.isOpen(p, ms)) return 'closed now'; const
 const sheetOf = slide($('places'), { tall: true, close: () => leave() });
 function browse(one) {
   const k = one?.area ?? where(), pt = W.trail.at(-1), ms = W.now ?? Date.now(); if (!k) return;
-  const all = open4(k, ms).sort((a, b) => dist(pt, a.xy) - dist(pt, b.xy));
+  const all = open4(k, ms).sort((a, b) => dist(pt, a.xy) - dist(pt, b.xy)); all.push(...places.filter(p => p.area === k && W.before.has(p.id) && Core.timely(p, ms) && !W.found.some(f => f.id === p.id)));   // found on an earlier walk: at the end, to go back to
   W.browse = { k, all, spots: all.map(p => p.xy), kind: null, p: null, route: null, view, direct: !!one }; $('walk').classList.add('browsing'); $('places').hidden = false;
   if (one) pickPlace(one); else listPlaces();
 }
@@ -427,7 +471,7 @@ function listPlaces() {
   const strip = el('div', 'strip'); if (kinds.length > 1) choice(strip, [[null, `All ${b.all.length}`], ...kinds.map(k => [k, `${KINDS[k][1]} ${b.all.filter(p => p.kind === k).length}`])], b.kind, k => { b.kind = k; const x = strip.scrollLeft; listPlaces(); $('places-top').querySelector('.strip').scrollLeft = x; });
   $('places-top').replaceChildren(el('div', 'head', '', el('h2', '', city.areas[b.k])), strip);
   $('places-body').replaceChildren(list.length ? el('div', 'list', '', ...list.map(p => {
-    const row = item(p.name, [KINDS[p.kind]?.[0], far(dist(pt, p.xy)), hoursOf(p, ms)].filter(Boolean).join(', '), () => pickPlace(p)); row.append(el('small', 'story', p.text)); return row;
+    const row = item(p.name, [KINDS[p.kind]?.[0], far(dist(pt, p.xy)), W.before.has(p.id) ? 'found before' : hoursOf(p, ms)].filter(Boolean).join(', '), () => pickPlace(p)); row.append(el('small', 'story', p.text)); return row;
   })) : el('p', '', 'Nothing more to find here right now.'));
   $('places-body').scrollTop = 0; show4(around([pt, ...list.map(p => p.xy)], 70));
 }
@@ -498,6 +542,8 @@ const LIVE = 'xplorer-live', PAST = 'xplorer-walks', r1 = p => [Math.round(p[0])
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const write = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const slim = w => ({ city: w.city ?? city.id, t0: w.t0, home: r1(w.home), trail: w.trail.map(r1), log: w.log, found: w.found.map(({ id, name, place, text, xy, t, prints, own, gps, share, unsure }) => ({ id, name, place, text, xy: r1(xy), t, prints, own, gps, share, unsure })) });
+function shelve({ city, t0, home, trail, log, found }) { const all = [{ city, t0, home, trail, log, found }, ...read(PAST) ?? []]; all.splice(20).forEach(w => w.found.forEach(p => p.prints?.forEach(Print.drop))); write(PAST, all); }
+let homeIn = read('xplorer-home-in') ?? 2;                                 // hours before you are told, once, to head back; 0 is never
 let kept = 0;
 function keep(now) {
   if (!W?.home || W.sim || !now && Date.now() - kept < 5000) return; kept = Date.now();
@@ -533,9 +579,10 @@ function stop() {
 
 // ---- controls
 document.querySelectorAll('[data-try]').forEach(b => b.onclick = () => touch(b.dataset.try));
-choice($('times'), [[1, '1 h'], [2, '2 h'], [3, '3 h'], [0, 'Any time']], hours, h => { hours = h; });
+choice($('times'), [[1, '1 h'], [2, '2 h'], [3, '3 h'], [0, 'Never']], homeIn, h => { homeIn = h; write('xplorer-home-in', h); if (W) { hours = h; W.late = false; } });
 $('go').onclick = () => {
   if (!navigator.geolocation) return $('state').textContent = 'This browser cannot read your position.';
+  const old = read(LIVE); if (old?.home) { shelve(old); write(LIVE, null); }   // a walk that was never ended is kept, not lost
   begin(false); listen();
 };
 function listen() {
@@ -636,7 +683,8 @@ fingers($('smap'), {
   hold(on) { whole = on; redraw(); }
 });
 function shelf() {
-  const past = read(PAST) ?? [], live = read(LIVE); $('cont').hidden = !live || Date.now() - live.at > 4 * 3600e3; $('past').hidden = !past.length;
+  const past = read(PAST) ?? [], live = read(LIVE); $('cont').hidden = !live || Date.now() - live.at > 4 * 3600e3; $('trips').hidden = !past.length;
+  const name = live && cities.find(c => c.id === (live.city ?? FIRST))?.areas[live.area]; $('cont').textContent = name ? `Continue in ${name}` : 'Continue';
   $('walks').replaceChildren(...past.map(w => item(day(w.t0), `${clock(w.t0)}. ${length(w)}, ${count(w)}.`, () => album(w, true))));
 }
 $('cont').onclick = resume;
@@ -646,7 +694,7 @@ twice($('del'), 'Delete this walk', () => {
 $('end').onclick = () => {
   stop(); if (!W.home) { W = null; return show('home'); }
   W.log.push({ t: Date.now(), e: 'end' });
-  if (!W.sim) { write(LIVE, null); const all = [slim(W), ...read(PAST) ?? []]; all.splice(20).forEach(w => w.found.forEach(p => p.prints?.forEach(Print.drop))); write(PAST, all); }
+  if (!W.sim) { write(LIVE, null); shelve(slim(W)); }
   album(W, false);
 };
 $('save').onclick = async () => {
@@ -654,17 +702,20 @@ $('save').onclick = async () => {
   if (navigator.canShare?.({ files: [f] })) return navigator.share({ files: [f] }).catch(() => {});
   const a = el('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
-$('again').onclick = () => { if (W?.sim) W.found.forEach(p => p.prints?.forEach(Print.drop)); W = null; open = null; show('home'); shelf(); locate(); update(false); };
+$('again').onclick = () => { if (W?.sim) W.found.forEach(p => p.prints?.forEach(Print.drop)); const past = open?.past; W = null; open = null; shelf(); show(past && !$('trips').hidden ? 'past' : 'home'); if (!past) { locate(); update(false); } };
+$('trips').onclick = () => show('past'); $('past-back').onclick = () => stepBack();
 // ---- the phone's back gesture: always one step back inside the app, and out of it only from the first screen
 // One entry in the browser's history stands for "not on the first screen". Going back uses it up; it returns if there is more to close.
 let guarded = !!history.state?.xplorer, closing = false;
 function guard() {
-  const deep = !!(W || open || !$('settings').hidden); if (closing || deep === guarded) return;
+  const deep = !!(W || open || !$('settings').hidden || !$('past').hidden || !$('towns').hidden); if (closing || deep === guarded) return;
   if (deep) { guarded = true; history.pushState({ xplorer: true }, ''); } else { closing = true; history.back(); }
 }
 function stepBack() {
   if (!$('north').hidden) $('north').hidden = true;
   else if (!$('settings').hidden) shut();
+  else if (!$('towns').hidden) towns(false);
+  else if (!$('past').hidden) show('home');
   else if (W?.browse) { if (W.browse.p && !W.browse.direct) listPlaces(); else leave(); }
   else if (Camera.on) Camera.back();
   else if (!$('pocket').hidden) return;                                  // in the pocket: nothing happens by accident
@@ -702,7 +753,7 @@ tint(!!read('xplorer-dark'));
 new ResizeObserver(() => draw()).observe($('sight'));                 // whatever changes its size, the map is redrawn, never stretched
 new ResizeObserver(redraw).observe($('smap'));
 
-load(); shelf();
+load().then(shelf); shelf();
 // ---- version: new ones are saved quietly in the background. The page never reloads unless asked.
 const V = self.XPLORER_RELEASE, note = (t = '') => { $('v').textContent = `Version ${V}${t && '. ' + t}`; };
 note();

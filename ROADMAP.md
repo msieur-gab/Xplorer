@@ -17,7 +17,7 @@ What went wrong: the list says "A shop, 150 m" and nothing else, it is a long pa
 - [x] Places grouped or filtered by kind, so 29 places are not one long scroll.
 - [x] Tap a place: the map goes to it and the sheet tells its story, with one clear button, "Take me there".
 - [ ] Find out why being led failed on the phone. Found so far: with a GPS worse than 35 m the app ignored the position and said nothing. It says so now, and the walk's log is kept with the finished walk and can be sent.
-- [ ] Remove the test places around Carrer de Borriana (`test-…` in `places.json`, `borriana` in `city.json`) once the walk is good.
+- [x] Test places around Carrer de Borriana removed.
 - [x] While being led, the place's name and the next move are always readable, and losing the position is said plainly.
 
 Built in release 33. First test on the phone found two bugs, fixed in release 34:
@@ -25,7 +25,7 @@ Built in release 33. First test on the phone found two bugs, fixed in release 34
 - Ruzafa chosen, but the list showed Borriana: the neighbourhood you choose now always wins over the one you stand in.
 - A dotted line instead of a way: the crossings of the big avenues were missing from the streets, and real detours were refused.
 
-Both are now in `tests/test.js`: a chosen neighbourhood, and a way to every place of Ruzafa and Borriana from all around them.
+Both are now in `tests/test.js`: a chosen neighbourhood, and a way to every place of Ruzafa from all around it.
 
 **Good when:** on the street, from the list to walking the right way takes two taps, and the lead holds until arrival with the screen on.
 
@@ -34,6 +34,7 @@ Both are now in `tests/test.js`: a chosen neighbourhood, and a way to every plac
 What went wrong: being led stopped when the screen went off. A web page is put to sleep by Android then: no position, no touches. No web fix exists. "Pocket" only works around it by keeping the screen on, black.
 
 - [ ] First a proof, nothing else: a bare app that follows the position and vibrates with the screen off, during a 30 minute walk. Measure missed touches and battery.
+  Set aside for now: a small app was written for it, but a test that only vibrates is not worth a walk. Next time it comes with something to use.
 - [ ] If it holds: wrap the same web app in it. The web version stays, for trying things and for other devices.
 - [ ] A quiet notification during a walk: where you are led, and pause.
 - [ ] The Pocket button goes away: locking the phone is enough.
@@ -45,12 +46,17 @@ What went wrong: being led stopped when the screen went off. A web page is put t
 
 What went wrong: it reads as a list of settings, not as an invitation.
 
-- [ ] One card for each neighbourhood, about half the screen high, swiped through.
-- [ ] On each: a light map of its streets drawn like the walk map, what you already revealed in ink, its name, how many places are left, and about how long to wander it.
-- [ ] Country and city stay above the cards.
-- [ ] "Back in 1, 2, 3 h" reconsidered: the card may already answer it.
-- [ ] Past walks get their own place, not the bottom of the same page.
-- [ ] Two or three versions in the lab first, one is chosen.
+- [x] One card for each neighbourhood, about half the screen high, swiped through.
+- [x] On each: a light map of its streets drawn like the walk map, what you already revealed in ink, its name, how many places are left, and about how long to wander it.
+- [x] Country and city stay above the cards.
+- [x] "Back in 1, 2, 3 h" reconsidered: the card may already answer it.
+- [x] Past walks get their own place, not the bottom of the same page.
+- [x] Two or three versions in the lab first, one is chosen.
+
+Version A of three was chosen (cards), built in release 36. "Back in" moved to the settings. What you found on earlier walks is a dot on the card and no longer counted; in a walk it waits at the end of the list. A walk left without ending it is kept.
+
+- [ ] Next: one folder per neighbourhood (`es/valencia/russafa/`) with its places and its streets, each map reaching a little into its neighbours so a way never stops at the edge.
+- [ ] Then: "Places on this phone" in the settings, to take neighbourhoods along before a trip.
 
 **Good when:** the choice of where to go is made by looking, not by reading.
 
