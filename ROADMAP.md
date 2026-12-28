@@ -1,0 +1,64 @@
+# Roadmap
+
+Written on 28 December 2026, after walking with release 32.
+
+**What Xplorer is:** a companion for wandering in selected areas of some cities. Not a map app with less in it.
+
+**What already works and must not be lost:** the map that reveals itself as you walk, and the pictures printed in black dots.
+
+**How we work:** one step at a time. Each step is tried locally first, then on a real walk. The next one starts when the walk was good. Nothing is added on the side.
+
+## Step 1. Choosing a place, and getting there
+
+What went wrong: the list says "A shop, 150 m" and nothing else, it is a long page with its close button at the end, and being led did not work.
+
+- [x] One sheet that behaves like an app: a handle, swipe down to close, tap beside to close, half or full height, its title always in view. Every sheet uses it (places, camera, past walk).
+- [x] The list shows each place: its name, what kind of place, its sentence, how far, open or not.
+- [x] Places grouped or filtered by kind, so 29 places are not one long scroll.
+- [x] Tap a place: the map goes to it and the sheet tells its story, with one clear button, "Take me there".
+- [ ] Find out why being led failed on the phone. Found so far: with a GPS worse than 35 m the app ignored the position and said nothing. It says so now, and the walk's log is kept with the finished walk and can be sent.
+- [ ] Remove the test places around Carrer de Borriana (`test-…` in `places.json`, `borriana` in `city.json`) once the walk is good.
+- [x] While being led, the place's name and the next move are always readable, and losing the position is said plainly.
+
+Built in release 33, waiting for a real walk.
+
+**Good when:** on the street, from the list to walking the right way takes two taps, and the lead holds until arrival with the screen on.
+
+## Step 2. A phone in the pocket (thin Android app)
+
+What went wrong: being led stopped when the screen went off. A web page is put to sleep by Android then: no position, no touches. No web fix exists. "Pocket" only works around it by keeping the screen on, black.
+
+- [ ] First a proof, nothing else: a bare app that follows the position and vibrates with the screen off, during a 30 minute walk. Measure missed touches and battery.
+- [ ] If it holds: wrap the same web app in it. The web version stays, for trying things and for other devices.
+- [ ] A quiet notification during a walk: where you are led, and pause.
+- [ ] The Pocket button goes away: locking the phone is enough.
+- [ ] Walks and pictures already on the phone move to the app, or stay readable where they are.
+
+**Good when:** the phone stays locked in the pocket for a whole walk and every touch arrives.
+
+## Step 3. A home screen that makes you want to go
+
+What went wrong: it reads as a list of settings, not as an invitation.
+
+- [ ] One card for each neighbourhood, about half the screen high, swiped through.
+- [ ] On each: a light map of its streets drawn like the walk map, what you already revealed in ink, its name, how many places are left, and about how long to wander it.
+- [ ] Country and city stay above the cards.
+- [ ] "Back in 1, 2, 3 h" reconsidered: the card may already answer it.
+- [ ] Past walks get their own place, not the bottom of the same page.
+- [ ] Two or three versions in the lab first, one is chosen.
+
+**Good when:** the choice of where to go is made by looking, not by reading.
+
+## Step 4. Coming home
+
+- [ ] The pictures of a walk in a grid, black dots first, colour behind.
+- [ ] Naming, a sentence and sharing, one picture at a time, only when wanted.
+- [ ] Quality of the colour photo judged in low light, and the sharper way of taking it tried if needed.
+
+**Good when:** opening yesterday's walk feels like opening a travel notebook.
+
+## Step 5. Further
+
+- [ ] Its own look across all screens, starting from the two things that work: the map and the prints. Made for e-ink too, without looking like a lesser version anywhere.
+- [ ] Touches on the wrist, map on an e-ink screen.
+- [ ] More cities, each with neighbourhoods and places chosen by hand.
